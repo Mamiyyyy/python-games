@@ -8,7 +8,8 @@ ve "GUNCEL KONTROLLER" bilgileri eski notlarla celisirse guncel bilgiler gecerli
 GEREKENLER
 - Windows 10 veya 11 (64-bit onerilir).
 - Python 3.9.6 ve IDLE. IDLE, Python kurulumuna dahildir.
-- Proje klasorunun tamami: .py dosyasi, requirements.txt ve assets klasoru.
+- Proje klasorunun tamami: ana .py dosyasi, party_features.py,
+  requirements.txt ve assets klasoru.
 - Internet baglantisi, yalnizca Python ve pygame-ce kurulurken gerekir.
 
 1. PROJE DOSYALARINI HAZIRLA
@@ -218,3 +219,95 @@ GUNCELLEME NOTLARI
 - Yilan icin dogrudan yon tuslari; Sumo icin hareket ve itme; Mikro Hiz Yarisi icin
   sol/sag serit tuslari eklendi.
 - Piksel art cizimleri, pencere boyutu ve MinecraftSeven yazitipi korundu.
+
+
+OYUN DENEMESI VE DUZELTMELER
+============================
+2026-12-16
+
+Bulunan sorunlar ve cozumler
+- Oyun icindeki MENU dugmesi tiklanmiyordu. Artik secim ekranina doner.
+- Sonuc ekranina TEKRAR ve MENU dugmeleri eklendi. R / SPACE ve ESC kisayollari
+  da kullanilabilir.
+- Yilanda bir hareket adimi icinde arka arkaya donus yapmak ters yone donmeye
+  yol acabiliyordu. Her adim icin yalnizca ilk gecerli donus kabul edilir.
+- Kuyrugu bosalan hucreler carpismada hesaba katilir. Yildiz, tum yilanlar
+  hareket ettikten sonra yeniden yerlestirilir. Elenen yilanlar gizlenir.
+- Kisa hareket basmalari kareler arasinda kaybolabiliyordu. Hareketli oyunlarda
+  kisa girisler de islenir.
+- Sumo uzaktaki rakibi de itebiliyordu. Artik rakibe yaklasmak gerekir. Ring
+  sinirlari gorunen alanla uyumlu hale getirildi.
+- Tavuk Yarisi ve Mikro Hiz Yarisi engelleri, iki kare arasinda gecildiginde de
+  kontrol edilir. Mikro Hiz Yarisi'nda engelin yaklasmasi gorunur.
+- Ralli hizlanmasi kare hizina bagliydi. Artik sureye baglidir. Viraj bolgeleri
+  renkli gosterilir.
+- Uzayli Tenis'te servis bazen hicbir rakete ulasmiyordu. Servis artik aktif
+  oyunculardan birine yonelir. Top kacarsa yeni servis baslar; 5 basarili
+  vurus kazandirir.
+- Uzun oyun adlarinin OYNA yazisiyla cakismasi ve tenis puanlarinin raketlerde
+  zor okunmasi duzeltildi.
+- Oyun basinda 2 saniyelik hazirlik sayimi eklendi.
+
+Guncel kullanim
+- Oyunu ac, OYUNLARA GOZ AT'a tikla, 2 / 3 / 4 oyuncuyu sec ve karta tikla.
+- Hazirlik sayimindan sonra ust panellerdeki tuslari kullan.
+- Sumo'da yon tuslariyla yaklas, kendi aksiyon tusunla yakindaki rakibi it.
+- MENU ile oyun listesini ac. Tur bittiginde TEKRAR ile yeni tur baslat.
+- Eski kontrol ve kurulum notlari yukarida arsiv olarak korunmustur.
+
+Otomatik oynanis testi
+- Proje klasorunde Komut Istemi ac. Kutuphane kuruluysa su komutu calistir:
+  py -3.9 -m unittest -v test_playthrough
+- Test ekran acmadan sanal klavye ve fare olaylariyla gercek oyun dongusunu,
+  cizimleri ve 2 / 3 / 4 oyunculu secimleri calistirir.
+- 11 oyun x 3 oyuncu sayisi kontrol edildi. 30 modda otomatik oyuncular turu
+  tamamlayarak menuye dondu. Tanklarin 3 modunda hareket ve menu testi yapildi.
+- Testler Python 3.12.10 ve pygame-ce 2.5.8 ile gecti. Python 3.9.6 bu
+  bilgisayarda kurulu olmadigindan o surumde calistirma dogrulanmadi.
+- Gercek klavyede ayni anda cok tusa basma davranisi klavyeye baglidir.
+
+
+YENI OYUNLAR VE OZELLIKLER
+=========================
+Bu surumde 18 mini oyun vardir. Kurulum icin Python dosyalarini, assets klasorunu
+ve requirements.txt dosyasini birlikte tut. Yeni party_features.py dosyasi da
+ana oyunla ayni klasorde bulunmalidir. Ek paket gerekmez.
+
+OYUN LISTESI
+- 2 / 3 / 4 oyuncuyu sec. Alt taraftaki oklarla sayfa degistir.
+- Kartin + dugmesi oyunu favorilere ekler veya cikarir. Favoriler ile filtrele.
+- Rastgele, gorunen listeden bir oyun secer. Ayarlar ve ozellikler ekraninda
+  oyun sirasi oklarla degistirilebilir ve varsayilana dondurulebilir.
+- Turnuva 5 veya 10 farkli rastgele tur oynatir. Her tur galibi 1 puan alir.
+  Beraberlikte puan verilmez. SONRAKI ile ilerle, MENU ile turnuvadan cik.
+
+YENI MINI OYUNLAR
+- Buz Arenasi: yon tuslariyla kaygan zeminde kal. Temas rakipleri iter.
+- Renk Yarisi: beyaz cerceveli renkli noktaya ulas. 5 puan kazanir.
+- Platform Yarisi: aksiyon tusuyla engellerin uzerinden zipla. Ilk bitiren kazanir.
+- Top Tasima: yon tuslariyla topa yaklas, aksiyonla al. Topu sagdaki hedefe tasi.
+  Aksiyon tusu tasi birakir. 3 gol kazanir.
+- Labirent Yarisi: yon tuslariyla yildiza ulas. Duvarlardan gecemezsin.
+- Hafiza Oyunu: gosterilen yon sirasini kendi yon tuslarinla tekrarla.
+  Bes turun sonunda en yuksek puan kazanir.
+- Kacis Arenasi: hareketli engellerden kac ve daralan alanda kal.
+
+AYARLAR
+- Oyuncular ekraninda her oyuncunun adini, rengini ve kostumunu degistir.
+  Isim en fazla 8 Latin harfi/rakam icerebilir. Enter ile kaydet.
+- Tus ayarlarinda oyuncuyu sec, yon veya aksiyon satirina tikla ve yeni tusa bas.
+  Aksiyon tuslari oyun bazinda degistirilir. Oklarla oyunu sec. ESC islemi iptal
+  eder. Kullanilan tuslar cakismayi onlemek icin reddedilir.
+- Ses ve tema ekraninda efektleri, muzik ve ses seviyesini ayarla. Tema dugmesi
+  gece, buz, orman ve gunbatimi arasinda gecis yapar. Tam ekran icin dugmeyi veya
+  F11'i kullan. Ses aygiti yoksa oyun sessiz calisir.
+- Istatistikler galibiyetleri ve son 50 turun gecmisini saklar. Ayarlar,
+  favoriler, siralama ve istatistikler party_save.json dosyasinda yerel olarak
+  saklanir. Bu dosyayi silmek kayitli tercihleri sifirlar.
+
+OTOMATIK TESTLER
+- Oyunu oynamak icin test dosyalarini acman gerekmez. Test icin proje klasorunde
+  Komut Istemi acip su komutu calistir:
+  py -3.9 -m unittest -v test_playthrough test_features
+- Testler sanal klavye/fare ve ekran disi cizim kullanir. Testler kendi gecici
+  kayit dosyasini kullanir.

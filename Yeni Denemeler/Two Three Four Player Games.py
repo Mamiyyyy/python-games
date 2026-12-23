@@ -1,14 +1,18 @@
 """A pixel-art party game hub with local multiplayer mini games.
 
-Made with pygame-ce. All game code is kept in this single file.
+Made with pygame-ce. New games and settings live in party_features.py.
 """
 
 import math
 import os
 import random
 import sys
+from pathlib import Path
 
 import pygame
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from party_features import (COLORS, COSTUMES, THEMES, THEME_TINTS, EXTRA_GAMES,
+                            DIRECTIONS, ExtraRound, FeatureMenu, PartyAudio, PartySettings)
 
 
 pygame.init()
@@ -52,23 +56,11 @@ MINI_GAMES = [
     ("Guvercin Besleme", "GB", GREEN),
     ("Uzayli Tenis", "UT", PURPLE),
     ("Futbol", "FB", GREEN),
-]
+] + list(EXTRA_GAMES)
 
 # Supported player counts are tracked per game, so the selector never has to
 # assume that every future game works in every mode.
-GAME_PLAYER_COUNTS = {
-    0: (2, 3, 4),  # Yilan
-    1: (2, 3, 4),  # Tanklar
-    2: (2, 3, 4),  # Tavuk Yarisi
-    3: (2, 3, 4),  # Akvaryum Baligi
-    4: (2, 3, 4),  # Ralli Yarislari
-    5: (2, 3, 4),  # Sumo
-    6: (2, 3, 4),  # Mikro Hiz Yarisi
-    7: (2, 3, 4),  # Kaykay Yarisi
-    8: (2, 3, 4),  # Guvercin Besleme
-    9: (2, 3, 4),  # Uzayli Tenis
-    10: (2, 3, 4),  # Futbol
-}
+GAME_PLAYER_COUNTS = {index: (2, 3, 4) for index in range(len(MINI_GAMES))}
 
 # Each player has a separate keyboard zone. Movement games use the full zone;
 # timing games use that player's action key.
@@ -95,7 +87,19 @@ GAME_ACTION_KEYS = {
     8: (pygame.K_v, pygame.K_MINUS, pygame.K_c, pygame.K_7),
     9: (pygame.K_b, pygame.K_EQUALS, pygame.K_z, pygame.K_8),
     10: (pygame.K_n, pygame.K_LEFTBRACKET, pygame.K_x, pygame.K_9),
+    13: (pygame.K_SPACE, pygame.K_RETURN, pygame.K_u, pygame.K_1),
+    14: (pygame.K_q, pygame.K_RCTRL, pygame.K_o, pygame.K_2),
 }
+
+DEFAULT_DIRECTIONS = tuple(dict(keys) for keys in PLAYER_KEYS)
+DEFAULT_ACTIONS = dict(GAME_ACTION_KEYS)
+save_path = os.environ.get("PARTY_SAVE_PATH", str(Path(__file__).with_name("party_save.json")))
+settings = PartySettings(save_path)
+feature_menu = FeatureMenu()
+audio = None if os.environ.get("PARTY_NO_AUDIO") else PartyAudio(settings)
+if (not all(isinstance(i, int) for i in settings.data["order"])
+        or sorted(settings.data["order"]) != list(range(len(MINI_GAMES)))):
+    settings.data["order"] = list(range(len(MINI_GAMES)))
 
 TANK_BLOCKS = [
     pygame.Rect(548, 292, 78, 20),
@@ -108,12 +112,42 @@ page = "home"
 player_count = 2
 selected_game = None
 notice_until = 0
+movement_pulses = {}
+round_delay = 0.0
+menu_page = 0
+favorites_only = False
+extra_round = None
+tournament_state = None
+result_recorded = False
+fullscreen = False
+GAME_MENU_RECT = pygame.Rect(1000, 42, 120, 44)
+REPLAY_RECT = pygame.Rect(422, 422, 158, 48)
+RESULT_MENU_RECT = pygame.Rect(600, 422, 158, 48)
 
 
 def available_game_indices():
     """Return games that support the currently selected player count."""
-    return [index for index in range(len(MINI_GAMES))
-            if player_count in GAME_PLAYER_COUNTS.get(index, ())]
+    return [index for index in settings.data["order"]
+            if player_count in GAME_PLAYER_COUNTS.get(index, ())
+            and (not favorites_only or index in settings.data["favorites"])]
+
+
+def visible_game_indices():
+    return available_game_indices()[menu_page * 12:menu_page * 12 + 12]
+
+
+TOOLBAR = {
+    "previous": pygame.Rect(62, 652, 64, 42),
+    "next": pygame.Rect(210, 652, 64, 42),
+    "favorites": pygame.Rect(320, 652, 175, 42),
+    "random": pygame.Rect(510, 652, 175, 42),
+    "tournament": pygame.Rect(700, 652, 190, 42),
+    "features": pygame.Rect(905, 652, 215, 42),
+}
+
+
+def favorite_rect(card):
+    return pygame.Rect(card.right - 38, card.bottom - 36, 28, 28)
 
 
 def game_card_rect(position):
@@ -128,13 +162,12 @@ def game_card_rect(position):
 
 def control_label(game_index, player_index):
     keys = PLAYER_KEYS[player_index]
-    player = "P%d" % (player_index + 1)
-    if game_index == 0:
+    player = settings.name(player_index)
+    if game_index in (0, 11, 12, 15, 16, 17):
         return "%s %s" % (player, keys["move_label"])
     if game_index == 6:
-        return "%s A/D" % player if player_index == 0 else (
-            "%s OKLAR" % player if player_index == 1 else
-            "%s J/L" % player if player_index == 2 else "%s F/H" % player)
+        return "%s %s/%s" % (player, pygame.key.name(keys["left"]).upper(),
+                              pygame.key.name(keys["right"]).upper())
     action = pygame.key.name(GAME_ACTION_KEYS[game_index][player_index]).upper()
     if game_index in (1, 5):
         return "%s %s + %s" % (player, keys["move_label"], action)
@@ -192,6 +225,7 @@ def make_background():
 
 
 BACKGROUND = make_background()
+BASE_BACKGROUND = BACKGROUND
 PARTICLES = []
 for unused in range(55):
     PARTICLES.append(
@@ -288,8 +322,21 @@ def draw_pixel_avatar(center_x, top_y, shirt_color):
     pygame.draw.rect(screen, shirt_color, (x, y + unit * 4, unit, unit * 2))
     pygame.draw.rect(screen, shirt_color, (x + unit * 5, y + unit * 4, unit, unit * 2))
     pygame.draw.rect(screen, (63, 79, 132), (x + unit, y + unit * 6, unit * 4, unit))
-    pygame.draw.rect(screen, outline, (x + unit, y + unit * 7, unit * 2, unit))
-    pygame.draw.rect(screen, outline, (x + unit * 3, y + unit * 7, unit * 2, unit))
+    step = int(pygame.time.get_ticks() / 180) % 2
+    pygame.draw.rect(screen, outline, (x + unit, y + unit * 7, unit * 2, unit - step * 2))
+    pygame.draw.rect(screen, outline, (x + unit * 3, y + unit * 7, unit * 2, unit - (1 - step) * 2))
+    if shirt_color in SNAKE_COLORS:
+        costume = settings.costume(SNAKE_COLORS.index(shirt_color))
+        if costume == 1:
+            pygame.draw.rect(screen, shade, (x + unit, y - unit, unit * 4, unit * 2))
+            pygame.draw.rect(screen, shirt_color, (x, y + unit, unit * 6, unit))
+        elif costume == 2:
+            pygame.draw.rect(screen, (255, 215, 85), (x + unit, y - unit, unit * 4, unit * 2))
+            for crown_x in (1, 2, 4):
+                pygame.draw.rect(screen, (255, 231, 125), (x + unit * crown_x, y - unit * 2, unit, unit))
+        elif costume == 3:
+            pygame.draw.rect(screen, shirt_color, (x, y + unit, unit, unit * 3))
+            pygame.draw.rect(screen, shirt_color, (x + unit * 5, y + unit, unit, unit * 3))
 
 
 def draw_home(mouse_pos):
@@ -303,7 +350,7 @@ def draw_home(mouse_pos):
     draw_button(play_rect, "OYUNLARA GOZ AT", (90, 85, 235), mouse_pos, MEDIUM)
 
     # Four small pixel people introduce the local multiplayer idea.
-    for index, color in enumerate((CYAN, PINK, YELLOW, GREEN)):
+    for index, color in enumerate(SNAKE_COLORS):
         x = WIDTH // 2 - 114 + index * 76
         bob = math.sin(pygame.time.get_ticks() / 360.0 + index) * 5
         snapped_y = int((515 + bob) // 6) * 6
@@ -331,8 +378,9 @@ def draw_game_selection(mouse_pos):
         draw_button(rect, str(count), color, mouse_pos, FONT)
         player_rects.append((rect, count))
     visible_games = available_game_indices()
-    draw_text("AYNI KLAVYE  |  %d OYUN" % len(visible_games), SMALL,
+    draw_text("AYNI KLAVYE  |  %d OYUN" % len(available_game_indices()), SMALL,
               (132, 147, 187), 445, 138)
+    visible_games = visible_game_indices()
 
     start_x = 60
     start_y = 190
@@ -361,12 +409,21 @@ def draw_game_selection(mouse_pos):
         pygame.draw.rect(screen, (45, 56, 100), badge_rect)
         draw_text("%d OYUNCU" % player_count, SMALL, (200, 209, 239),
                   badge_rect.centerx, badge_rect.centery, center=True)
-        draw_text("OYNA", SMALL, accent, rect.right - 54, rect.centery, center=True)
+        star = favorite_rect(rect)
+        favorite = index in settings.data["favorites"]
+        pygame.draw.rect(screen, (79, 65, 105) if favorite else (45, 56, 100), star)
+        draw_text("*" if favorite else "+", FONT, YELLOW if favorite else MUTED,
+                  star.centerx, star.centery, center=True)
         game_rects.append((rect, index))
 
-    footer_y = start_y + 4 * (card_h + gap_y) - gap_y + 10
-    draw_text("OYUNCU SAYISINI SEC, SONRA BIR KARTA TIKLA", SMALL, MUTED, 62, footer_y)
-    draw_text("ESC  -  GERI", SMALL, (116, 131, 177), WIDTH - 166, footer_y)
+    total_pages = max(1, math.ceil(len(available_game_indices()) / 12))
+    for name, label in (("previous", "<"), ("next", ">"),
+                        ("favorites", "Favoriler: " + ("Acik" if favorites_only else "Kapali")),
+                        ("random", "Rastgele"), ("tournament", "Turnuva"),
+                        ("features", "Ayarlar ve ozellikler")):
+        draw_button(TOOLBAR[name], label, (61, 70, 116), mouse_pos, SMALL)
+    draw_text("%d/%d" % (menu_page + 1, total_pages), SMALL, WHITE, 168, 673, center=True)
+    draw_text("KART: OYNA   +: FAVORI   |   ESC: GERI", SMALL, MUTED, 62, 711)
     return [back_rect], player_rects, game_rects
 
 
@@ -404,7 +461,7 @@ SNAKE_CELL = 22
 SNAKE_COLS = 34
 SNAKE_ROWS = 19
 SNAKE_BOARD = pygame.Rect(216, 158, SNAKE_COLS * SNAKE_CELL, SNAKE_ROWS * SNAKE_CELL)
-SNAKE_COLORS = [CYAN, PINK, YELLOW, GREEN]
+SNAKE_COLORS = [settings.color(i) for i in range(4)]
 snakes = []
 snake_food = (0, 0)
 snake_accumulator = 0.0
@@ -417,7 +474,8 @@ current_game = 0
 
 def reset_snake_game():
     """Start a fresh round with the chosen number of players."""
-    global snakes, snake_food, snake_accumulator, snake_over, snake_winner
+    global snakes, snake_food, snake_accumulator, snake_over, snake_winner, round_delay
+    round_delay = 2.0
     middle_x = SNAKE_COLS // 2
     middle_y = SNAKE_ROWS // 2
     starts = [
@@ -433,7 +491,8 @@ def reset_snake_game():
         for segment in range(1, 3):
             body.append((head[0] - direction[0] * segment,
                          head[1] - direction[1] * segment))
-        snakes.append({"body": body, "direction": direction, "alive": True})
+        snakes.append({"body": body, "direction": direction,
+                       "pending_direction": None, "alive": True})
     snake_food = place_snake_food()
     snake_accumulator = 0.0
     snake_over = False
@@ -447,6 +506,21 @@ def place_snake_food():
     empty = [(x, y) for y in range(SNAKE_ROWS) for x in range(SNAKE_COLS)
              if (x, y) not in occupied]
     return random.choice(empty) if empty else None
+
+
+def queue_snake_direction(key):
+    for index, keys in enumerate(PLAYER_KEYS[:player_count]):
+        directions = {keys["up"]: (0, -1), keys["left"]: (-1, 0),
+                      keys["down"]: (0, 1), keys["right"]: (1, 0)}
+        snake = snakes[index]
+        if key not in directions or not snake["alive"]:
+            continue
+        direction = directions[key]
+        dx, dy = snake["direction"]
+        if (snake["pending_direction"] is None and direction != (-dx, -dy)
+                and direction != (dx, dy)):
+            snake["pending_direction"] = direction
+        return
 
 
 def update_snake_round(delta):
@@ -463,6 +537,9 @@ def update_snake_round(delta):
         for index, snake in enumerate(snakes):
             if not snake["alive"]:
                 continue
+            if snake["pending_direction"] is not None:
+                snake["direction"] = snake["pending_direction"]
+                snake["pending_direction"] = None
             dx, dy = snake["direction"]
             head = snake["body"][0]
             next_head = (head[0] + dx, head[1] + dy)
@@ -480,7 +557,7 @@ def update_snake_round(delta):
                 if not other["alive"]:
                     continue
                 body_to_check = other["body"]
-                if index == other_index and index not in eating:
+                if other_index not in eating:
                     body_to_check = body_to_check[:-1]
                 if head in body_to_check:
                     knocked_out.add(index)
@@ -505,8 +582,8 @@ def update_snake_round(delta):
             snake["body"].insert(0, next_heads[index])
             if index not in eating:
                 snake["body"].pop()
-            else:
-                snake_food = place_snake_food()
+        if any(index not in knocked_out for index in eating):
+            snake_food = place_snake_food()
 
         living = [index for index, snake in enumerate(snakes) if snake["alive"]]
         if len(living) <= 1:
@@ -595,9 +672,10 @@ def draw_snake_game(mouse_pos):
                                       food_y + 1 + row * 3, 3, 3))
 
     for index, snake in enumerate(snakes):
-        if snake["body"]:
+        if snake["alive"] and snake["body"]:
             draw_pixel_snake(snake, index)
 
+    draw_arena_theme(SNAKE_BOARD)
     draw_text("Yildizlari topla; duvara veya rakip yilanlara carpma.",
               SMALL, MUTED, 60, 605)
     draw_text("ESC: MENU", SMALL, (126, 140, 181), WIDTH - 160, 605)
@@ -606,15 +684,17 @@ def draw_snake_game(mouse_pos):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((5, 8, 22, 190))
         screen.blit(overlay, (0, 0))
+        draw_win_particles()
         if snake_winner is None:
             result = "BERABERE!"
             result_color = WHITE
         else:
-            result = "P%d KAZANDI!" % (snake_winner + 1)
+            result = settings.name(snake_winner) + " KAZANDI!"
             result_color = SNAKE_COLORS[snake_winner]
         draw_text(result, BIG, result_color, WIDTH // 2, 300, center=True)
-        draw_text("Yeniden oyna: R veya SPACE     |     Menu: ESC", FONT,
-                  WHITE, WIDTH // 2, 364, center=True)
+        draw_result_caption()
+        draw_button(REPLAY_RECT, result_label(), (57, 112, 139), mouse_pos, SMALL)
+        draw_button(RESULT_MENU_RECT, "MENU", (61, 70, 116), mouse_pos, SMALL)
 
 
 def show_message():
@@ -624,10 +704,252 @@ def show_message():
                   WIDTH // 2, HEIGHT - 22, center=True)
 
 
+FEATURE_PAGES = ("features", "profiles", "controls", "audio", "stats", "order",
+                 "tournament_setup", "tournament_end")
+
+
+def apply_runtime_settings():
+    global PLAYER_KEYS, BACKGROUND
+    directions = [dict(k) for k in DEFAULT_DIRECTIONS]
+    actions = dict(DEFAULT_ACTIONS)
+    for i in range(4):
+        saved = settings.data["directions"].get(str(i), {})
+        if isinstance(saved, dict):
+            for direction in DIRECTIONS:
+                if isinstance(saved.get(direction), int):
+                    directions[i][direction] = saved[direction]
+        if any(directions[i][d] != DEFAULT_DIRECTIONS[i][d] for d in DIRECTIONS):
+            directions[i]["move_label"] = "/".join(
+                pygame.key.name(directions[i][d]).upper() for d in DIRECTIONS)
+    for game, default in DEFAULT_ACTIONS.items():
+        saved = settings.data["actions"].get(str(game))
+        if isinstance(saved, list) and len(saved) == 4 and all(isinstance(k, int) for k in saved):
+            actions[game] = tuple(saved)
+    PLAYER_KEYS = tuple(directions)
+    GAME_ACTION_KEYS.clear()
+    GAME_ACTION_KEYS.update(actions)
+    SNAKE_COLORS[:] = [settings.color(i) for i in range(4)]
+    BACKGROUND = BASE_BACKGROUND.copy()
+    tint = THEME_TINTS[settings.data["theme"]]
+    BACKGROUND.fill(tint, special_flags=pygame.BLEND_RGB_MULT)
+
+
+def toggle_fullscreen():
+    global screen, fullscreen
+    try:
+        target = not fullscreen
+        flags = pygame.SCALED | pygame.FULLSCREEN if target else 0
+        screen = pygame.display.set_mode((WIDTH, HEIGHT), flags)
+        fullscreen = target
+    except pygame.error:
+        feature_menu.message = "Tam ekran acilamadi."
+
+
+def result_label():
+    return "SONRAKI" if tournament_state is not None else "TEKRAR"
+
+
+def leave_game():
+    global page, tournament_state
+    page = "games"
+    tournament_state = None
+    movement_pulses.clear()
+
+
+def start_tournament(rounds):
+    global tournament_state
+    pool = [i for i in settings.data["order"] if player_count in GAME_PLAYER_COUNTS[i]]
+    games = random.sample(pool, min(rounds, len(pool)))
+    if not games:
+        return
+    tournament_state = {"games": games, "round": 0, "scores": [0] * player_count}
+    start_minigame(games[0])
+
+
+def continue_round():
+    global page
+    if tournament_state is None:
+        if page == "snake":
+            reset_snake_game()
+            mark_new_round()
+        else:
+            start_minigame(current_game)
+        return
+    tournament_state["round"] += 1
+    if tournament_state["round"] >= len(tournament_state["games"]):
+        page = "tournament_end"
+    else:
+        start_minigame(tournament_state["games"][tournament_state["round"]])
+
+
+def mark_new_round():
+    global result_recorded
+    result_recorded = False
+
+
+def record_finished_round():
+    global result_recorded
+    if result_recorded or page not in ("snake", "arcade", "extra"):
+        return
+    if page == "snake":
+        over, winner = snake_over, snake_winner
+    elif page == "arcade":
+        over, winner = arcade_state["over"], arcade_state["winner"]
+    else:
+        over, winner = extra_round.over, extra_round.winner
+    if not over:
+        return
+    result_recorded = True
+    settings.record(current_game, player_count, winner)
+    if tournament_state is not None and winner is not None:
+        tournament_state["scores"][winner] += 1
+    if audio:
+        audio.play("win")
+
+
+def bind_key(field, key):
+    i = feature_menu.player
+    action_game = sorted(GAME_ACTION_KEYS)[feature_menu.action_index % len(GAME_ACTION_KEYS)]
+    if key in (pygame.K_ESCAPE, pygame.K_F11) or not pygame.key.name(key):
+        return False
+    if field == "action":
+        used = [keys[d] for keys in PLAYER_KEYS for d in DIRECTIONS]
+        used += [k for j, k in enumerate(GAME_ACTION_KEYS[action_game]) if j != i]
+    else:
+        used = [keys[d] for j, keys in enumerate(PLAYER_KEYS) for d in DIRECTIONS
+                if (j, d) != (i, field)]
+        used += [k for values in GAME_ACTION_KEYS.values() for k in values]
+    if key in used:
+        return False
+    if field == "action":
+        values = list(GAME_ACTION_KEYS[action_game])
+        values[i] = key
+        settings.data["actions"][str(action_game)] = values
+    else:
+        settings.data["directions"].setdefault(str(i), {})[field] = key
+    settings.save()
+    apply_runtime_settings()
+    return True
+
+
+def feature_keydown(event):
+    menu = feature_menu
+    if menu.binding:
+        if event.key == pygame.K_ESCAPE:
+            menu.binding = None
+            menu.message = ""
+        elif bind_key(menu.binding, event.key):
+            menu.binding = None
+            menu.message = "Tus kaydedildi."
+        else:
+            menu.message = "Tus kullaniliyor veya ayrilmis. Baska tus sec."
+        return True
+    if menu.editing:
+        if event.key == pygame.K_ESCAPE:
+            menu.editing = False
+        elif event.key == pygame.K_RETURN:
+            save_profile_name()
+        elif event.key == pygame.K_BACKSPACE:
+            menu.message = menu.message[:-1]
+        else:
+            char = getattr(event, "unicode", "")
+            if char and char.isascii() and (char.isalnum() or char == " ") and len(menu.message) < 8:
+                menu.message += char.upper()
+        return True
+    return False
+
+
+def save_profile_name():
+    name = feature_menu.message.strip()
+    if name:
+        settings.data["profiles"][feature_menu.player]["name"] = name[:8]
+        settings.save()
+    feature_menu.editing = False
+    feature_menu.message = ""
+
+
+def handle_feature_command(command):
+    global page, menu_page, favorites_only
+    menu = feature_menu
+    kind, *args = command
+    if kind == "back":
+        menu.editing, menu.binding, menu.message = False, None, ""
+        if page == "tournament_end":
+            tournament_state_clear()
+        page = "games" if page in ("features", "tournament_setup", "tournament_end") else "features"
+    elif kind == "page":
+        page = args[0]
+        menu.editing, menu.binding, menu.message = False, None, ""
+    elif kind == "player":
+        menu.player = args[0]
+        menu.editing, menu.binding, menu.message = False, None, ""
+    elif kind == "name":
+        menu.editing, menu.message = True, settings.name(menu.player)
+    elif kind == "name_save":
+        save_profile_name()
+    elif kind == "color":
+        settings.cycle_color(menu.player)
+        apply_runtime_settings()
+    elif kind == "costume":
+        p = settings.data["profiles"][menu.player]
+        p["costume"] = (p["costume"] + 1) % len(COSTUMES)
+        settings.save()
+    elif kind == "action_game":
+        menu.action_index = (menu.action_index + args[0]) % len(GAME_ACTION_KEYS)
+        menu.binding, menu.message = None, ""
+    elif kind == "bind":
+        menu.binding, menu.message = args[0], ""
+    elif kind == "reset_keys":
+        settings.data["directions"], settings.data["actions"] = {}, {}
+        settings.save()
+        apply_runtime_settings()
+        menu.binding, menu.message = None, "Tuslar sifirlandi."
+    elif kind == "setting":
+        settings.data[args[0]] = not settings.data[args[0]]
+        settings.save()
+        if audio:
+            audio.sync()
+    elif kind == "volume":
+        settings.data["volume"] = max(0, min(100, settings.data["volume"] + args[0]))
+        settings.save()
+        if audio:
+            audio.sync()
+    elif kind == "theme":
+        settings.data["theme"] = (settings.data["theme"] + 1) % len(THEMES)
+        settings.save()
+        apply_runtime_settings()
+    elif kind == "fullscreen":
+        toggle_fullscreen()
+    elif kind == "order_move":
+        order = settings.data["order"]
+        pos = order.index(args[0])
+        target = max(0, min(len(order) - 1, pos + args[1]))
+        order[pos], order[target] = order[target], order[pos]
+        menu.order_page = target // 8
+        settings.save()
+        menu_page = 0
+    elif kind == "order_page":
+        menu.order_page = max(0, min(math.ceil(len(MINI_GAMES) / 8) - 1,
+                                     menu.order_page + args[0]))
+    elif kind == "reset_order":
+        settings.data["order"] = list(range(len(MINI_GAMES)))
+        settings.save()
+        menu.order_page = menu_page = 0
+    elif kind == "tournament":
+        start_tournament(args[0])
+
+
 def start_minigame(game_index):
-    global current_game, page, arcade_state, selected_game
+    global current_game, page, arcade_state, selected_game, round_delay, extra_round
+    mark_new_round()
+    round_delay = 2.0
+    movement_pulses.clear()
     current_game = game_index
     selected_game = game_index
+    if game_index >= 11:
+        extra_round = ExtraRound(game_index, player_count)
+        page = "extra"
+        return
     if game_index == 0:
         reset_snake_game()
         page = "snake"
@@ -661,14 +983,58 @@ def start_minigame(game_index):
         state["ready_at"] = random.uniform(1.5, 2.5)
     elif game_index == 9:
         state["ball"] = [590.0, 370.0]
-        angle = random.choice((-1, 1))
-        state["ball_v"] = [260.0 * angle, 175.0]
+        state["ball_v"] = tennis_serve()
     elif game_index == 10:
         state["ball_y"] = [550.0 for unused in players]
         state["keeper"] = 0.0
 
     arcade_state = state
     page = "arcade"
+
+
+def tournament_state_clear():
+    global tournament_state
+    tournament_state = None
+
+
+def handle_games_click(pos):
+    global page, player_count, menu_page, favorites_only
+    if pygame.Rect(1000, 43, 120, 44).collidepoint(pos):
+        page = "home"
+        return
+    for i, count in enumerate((2, 3, 4)):
+        if pygame.Rect(190 + i * 74, 124, 58, 45).collidepoint(pos):
+            player_count, menu_page = count, 0
+            return
+    pages = max(1, math.ceil(len(available_game_indices()) / 12))
+    for name, rect in TOOLBAR.items():
+        if not rect.collidepoint(pos):
+            continue
+        if name == "previous":
+            menu_page = max(0, menu_page - 1)
+        elif name == "next":
+            menu_page = min(pages - 1, menu_page + 1)
+        elif name == "favorites":
+            favorites_only, menu_page = not favorites_only, 0
+        elif name == "random":
+            pool = available_game_indices()
+            if pool:
+                tournament_state_clear()
+                start_minigame(random.choice(pool))
+        else:
+            page = "tournament_setup" if name == "tournament" else "features"
+            feature_menu.message = ""
+        return
+    for pos_index, index in enumerate(visible_game_indices()):
+        rect = game_card_rect(pos_index)
+        if favorite_rect(rect).collidepoint(pos):
+            settings.toggle_favorite(index)
+            menu_page = min(menu_page, max(0, math.ceil(len(available_game_indices()) / 12) - 1))
+            return
+        if rect.collidepoint(pos):
+            tournament_state_clear()
+            start_minigame(index)
+            return
 
 
 def finish_arcade(winner):
@@ -711,9 +1077,7 @@ def arcade_press(player_index):
     elif current_game == 4:  # Rally Drifters: time a drift on a corner.
         lap_position = player["progress"] % 1.0
         if 0.18 <= lap_position <= 0.34 or 0.68 <= lap_position <= 0.84:
-            player["boost"] = 1.0
-        else:
-            player["boost"] = -0.35
+            player["boost_until"] = state["time"] + 0.65
 
     elif current_game == 5:  # Sumo: push the nearest rival toward the edge.
         rivals = [(other_index, other) for other_index, other in enumerate(players)
@@ -725,9 +1089,10 @@ def arcade_press(player_index):
                                  + (item[1]["sy"] - player["sy"]) ** 2)
             dx = target["sx"] - player["sx"]
             dy = target["sy"] - player["sy"]
-            distance = max(1.0, math.sqrt(dx * dx + dy * dy))
-            target["sx"] += dx / distance * 66
-            target["sy"] += dy / distance * 66
+            distance = math.sqrt(dx * dx + dy * dy)
+            if 0 < distance <= 62:
+                target["sx"] += dx / distance * 66
+                target["sy"] += dy / distance * 66
 
     elif current_game == 6:  # Micro Speed Racers: switch to the next lane.
         player["lane"] = (player["lane"] + 1) % 3
@@ -745,25 +1110,24 @@ def arcade_press(player_index):
             state["message"] = "HEDEF ACILINCA BAS!"
             state["message_until"] = state["time"] + 0.65
 
-    elif current_game == 9:  # Alien Tennis: hit the ball when it reaches you.
-        x, y = state["ball"]
-        vx, vy = state["ball_v"]
-        side = None
-        if vx < 0 and x < 300:
-            side = "left"
-        elif vx > 0 and x > 880:
-            side = "right"
-        elif vy < 0 and y < 230:
-            side = "top"
-        elif vy > 0 and y > 490:
-            side = "bottom"
-        sides = {2: ["left", "right"], 3: ["left", "top", "right"],
-                 4: ["left", "top", "right", "bottom"]}[player_count]
-        if side is not None and side in sides and sides.index(side) == player_index:
-            if side in ("left", "right"):
-                state["ball_v"][0] *= -1.08
+    elif current_game == 9:
+        side = tennis_sides()[player_index]
+        if tennis_hit_available(side, state["ball"], state["ball_v"]):
+            x, y = state["ball"]
+            vx, vy = state["ball_v"]
+            if side == "left":
+                x, vx = 284, abs(vx) * 1.08
+            elif side == "right":
+                x, vx = 896, -abs(vx) * 1.08
+            elif side == "top":
+                y, vy = 216, abs(vy) * 1.08
             else:
-                state["ball_v"][1] *= -1.08
+                y, vy = 504, -abs(vy) * 1.08
+            speed = math.hypot(vx, vy)
+            if speed > 520:
+                vx, vy = vx * 520 / speed, vy * 520 / speed
+            state["ball"] = [x, y]
+            state["ball_v"] = [vx, vy]
             state["last_hit"] = player_index
             player["score"] += 1
             if player["score"] >= 5:
@@ -784,6 +1148,30 @@ def arcade_press(player_index):
             state["ball_y"][player_index] = 550.0
 
 
+def tennis_sides():
+    return {2: ("left", "right"), 3: ("left", "top", "right"),
+            4: ("left", "top", "right", "bottom")}[player_count]
+
+
+def tennis_serve():
+    """Aim each serve toward an occupied paddle so every rally is playable."""
+    side = random.choice(tennis_sides())
+    if side in ("left", "right"):
+        return [260.0 * (-1 if side == "left" else 1), random.uniform(-24, 24)]
+    return [random.uniform(-30, 30), 220.0 * (-1 if side == "top" else 1)]
+
+
+def tennis_hit_available(side, ball, velocity):
+    x, y = ball
+    vx, vy = velocity
+    return {
+        "left": vx < 0 and 254 <= x <= 320 and 310 <= y <= 420,
+        "right": vx > 0 and 858 <= x <= 926 and 310 <= y <= 420,
+        "top": vy < 0 and 188 <= y <= 244 and 535 <= x <= 645,
+        "bottom": vy > 0 and 476 <= y <= 532 and 535 <= x <= 645,
+    }[side]
+
+
 def tank_rect_at(x, y):
     return pygame.Rect(int(x) - 18, int(y) - 16, 36, 32)
 
@@ -802,16 +1190,28 @@ def tank_position_is_clear(player_index, x, y):
     return True
 
 
+def movement_keys():
+    held = pygame.key.get_pressed()
+    return lambda key: bool(held[key] or movement_pulses.get(key, 0) > 0)
+
+
+def decay_movement_pulses(delta):
+    for key in list(movement_pulses):
+        movement_pulses[key] -= delta
+        if movement_pulses[key] <= 0:
+            del movement_pulses[key]
+
+
 def move_tanks(delta):
-    pressed = pygame.key.get_pressed()
+    pressed = movement_keys()
     players = arcade_state["players"]
     speed = 230.0
     for index, player in enumerate(players):
         if not player["alive"]:
             continue
         keys = PLAYER_KEYS[index]
-        dx = int(pressed[keys["right"]]) - int(pressed[keys["left"]])
-        dy = int(pressed[keys["down"]]) - int(pressed[keys["up"]])
+        dx = int(pressed(keys["right"])) - int(pressed(keys["left"]))
+        dy = int(pressed(keys["down"])) - int(pressed(keys["up"]))
         if not dx and not dy:
             continue
 
@@ -831,14 +1231,14 @@ def move_tanks(delta):
 
 
 def move_sumos(delta):
-    pressed = pygame.key.get_pressed()
+    pressed = movement_keys()
     speed = 210.0
     for index, player in enumerate(arcade_state["players"]):
         if not player["alive"]:
             continue
         keys = PLAYER_KEYS[index]
-        dx = int(pressed[keys["right"]]) - int(pressed[keys["left"]])
-        dy = int(pressed[keys["down"]]) - int(pressed[keys["up"]])
+        dx = int(pressed(keys["right"])) - int(pressed(keys["left"]))
+        dy = int(pressed(keys["down"])) - int(pressed(keys["up"]))
         if dx or dy:
             distance = math.sqrt(dx * dx + dy * dy)
             player["sx"] += dx / distance * speed * delta
@@ -847,7 +1247,11 @@ def move_sumos(delta):
 
 def handle_arcade_keydown(key):
     """Route action keys; movement games read held direction keys each frame."""
+    if arcade_state["over"]:
+        return
     for index in range(player_count):
+        if not arcade_state["players"][index]["alive"]:
+            continue
         keys = PLAYER_KEYS[index]
         if current_game == 6:
             if key == keys["left"]:
@@ -873,6 +1277,7 @@ def update_arcade(delta):
 
     if current_game == 1:
         move_tanks(delta)
+        decay_movement_pulses(delta)
         bullets = state["bullets"]
         for bullet in bullets[:]:
             bullet[1] += bullet[3] * delta
@@ -903,9 +1308,10 @@ def update_arcade(delta):
             state["obstacles"].append([lane, float(WIDTH + 20), gap_side])
             state["next_spawn"] = random.uniform(0.8, 1.3)
         for obstacle in state["obstacles"][:]:
+            old_x = obstacle[1]
             obstacle[1] -= 290 * delta
             lane, x, gap_side = obstacle
-            if (280 <= x <= 320 and players[lane]["alive"]
+            if (old_x >= 266 and x <= 346 and players[lane]["alive"]
                     and players[lane]["gravity"] == gap_side):
                 players[lane]["alive"] = False
             if x < 210:
@@ -924,22 +1330,22 @@ def update_arcade(delta):
 
     elif current_game == 4:
         for player in players:
-            boost = player.get("boost", 0.0)
-            speed = 0.16 + max(0.0, boost) * 0.08
+            speed = 0.24 if state["time"] < player.get("boost_until", 0) else 0.16
             player["progress"] += speed * delta
-            if boost != 0:
-                player["boost"] = boost * 0.90
         winners = [i for i, player in enumerate(players) if player["progress"] >= 3.0]
         if winners:
-            finish_arcade(winners[0])
+            best = max(players[i]["progress"] for i in winners)
+            leaders = [i for i in winners if abs(players[i]["progress"] - best) < 0.000001]
+            finish_arcade(leaders[0] if len(leaders) == 1 else None)
 
     elif current_game == 5:
         move_sumos(delta)
+        decay_movement_pulses(delta)
         alive = []
         for index, player in enumerate(players):
             if not player["alive"]:
                 continue
-            if player["sx"] < 250 or player["sx"] > 930 or player["sy"] < 205 or player["sy"] > 535:
+            if not (300 <= player["sx"] <= 880 and 209 <= player["sy"] <= 527):
                 player["alive"] = False
             else:
                 alive.append(index)
@@ -953,20 +1359,27 @@ def update_arcade(delta):
             lane = random.randrange(3)
             state["obstacles"].append([lane, 100.0])
             state["next_spawn"] = random.uniform(0.8, 1.2)
+        finishers = []
         for player_index, player in enumerate(players):
             if not player["alive"]:
                 continue
+            previous = player["progress"]
             player["progress"] += 12.0 * delta
             for obstacle in state["obstacles"]:
-                if obstacle[0] == player["lane"] and abs(obstacle[1] - player["progress"]) < 1.4:
+                old_gap = obstacle[1] - previous
+                new_gap = obstacle[1] - 12.0 * delta - player["progress"]
+                if obstacle[0] == player["lane"] and old_gap >= -1.4 and new_gap <= 1.4:
                     player["alive"] = False
-            if player["progress"] >= 100:
-                finish_arcade(player_index)
+                    break
+            if player["alive"] and player["progress"] >= 100:
+                finishers.append(player_index)
         for obstacle in state["obstacles"]:
             obstacle[1] -= 12.0 * delta
         state["obstacles"] = [obstacle for obstacle in state["obstacles"] if obstacle[1] > -2]
         living = [i for i, player in enumerate(players) if player["alive"]]
-        if len(living) <= 1 and not state["over"]:
+        if finishers:
+            finish_arcade(finishers[0] if len(finishers) == 1 else None)
+        elif len(living) <= 1:
             finish_arcade(living[0] if living else None)
 
     elif current_game == 8:
@@ -1005,13 +1418,33 @@ def update_arcade(delta):
     elif current_game == 9:
         x, y = state["ball"]
         vx, vy = state["ball_v"]
+        if state.get("serve_at", 0) > state["time"]:
+            return
         x += vx * delta
         y += vy * delta
-        if y < 182 or y > 558:
-            state["ball_v"][1] *= -1
-        if x < 230 or x > 950:
-            state["ball_v"][0] *= -1
-        state["ball"] = [max(232, min(948, x)), max(184, min(556, y))]
+        sides = tennis_sides()
+        crossed = []
+        if x < 254:
+            crossed.append("left")
+        elif x > 926:
+            crossed.append("right")
+        if y < 188:
+            crossed.append("top")
+        elif y > 532:
+            crossed.append("bottom")
+        if any(side in sides for side in crossed):
+            state["ball"] = [590.0, 370.0]
+            state["ball_v"] = tennis_serve()
+            state["serve_at"] = state["time"] + 0.8
+            state["message"] = "KACIRDI! YENI SERVIS"
+            state["message_until"] = state["serve_at"]
+        else:
+            if "left" in crossed or "right" in crossed:
+                vx = -vx
+            if "top" in crossed or "bottom" in crossed:
+                vy = -vy
+            state["ball_v"] = [vx, vy]
+            state["ball"] = [max(254, min(926, x)), max(188, min(532, y))]
 
     elif current_game == 10:
         state["keeper"] = (state["time"] * 0.22) % 1.0
@@ -1055,7 +1488,9 @@ def draw_arcade(mouse_pos):
     board = pygame.Rect(216, 158, 748, 418)
     pygame.draw.rect(screen, (9, 14, 34), board.move(0, 6))
     pygame.draw.rect(screen, (24, 33, 66), board)
-    pygame.draw.rect(screen, (103, 118, 164), board, 4)
+    frame_color = ((103, 118, 164), (111, 192, 224), (91, 174, 123),
+                   (220, 142, 109))[settings.data["theme"]]
+    pygame.draw.rect(screen, frame_color, board, 4)
 
     if current_game == 1:
         for block in TANK_BLOCKS:
@@ -1124,6 +1559,10 @@ def draw_arcade(mouse_pos):
         for index, player in enumerate(players):
             y = 205 + index * (330 // max(1, player_count - 1)) if player_count > 1 else 370
             pygame.draw.rect(screen, (82, 76, 61), (260, y, 650, 46))
+            for start, end in ((0.18, 0.34), (0.68, 0.84)):
+                pygame.draw.rect(screen, (133, 92, 61),
+                                 (275 + int(start * 590), y + 3,
+                                  int((end - start) * 590), 39))
             for stripe_x in range(280, 900, 80):
                 pygame.draw.rect(screen, (220, 194, 132), (stripe_x, y + 20, 34, 5))
             progress = min(1.0, (player["progress"] % 1.0))
@@ -1145,7 +1584,7 @@ def draw_arcade(mouse_pos):
                                   SNAKE_COLORS[index])
                 pygame.draw.rect(screen, SNAKE_COLORS[index],
                                  (int(player["sx"]) - 16, int(player["sy"]) + 22, 32, 14))
-        draw_text("TUSUNA BASARAK EN YAKIN RAKIBI IT", SMALL, WHITE,
+        draw_text("RAKIBE YAKLAS VE TUSUNA BASARAK IT", SMALL, WHITE,
                   WIDTH // 2, 600, center=True)
 
     elif current_game == 6:
@@ -1154,15 +1593,16 @@ def draw_arcade(mouse_pos):
             pygame.draw.rect(screen, (54, 64, 91), (244, row_y, 700, 92))
             for divider in (470, 700):
                 pygame.draw.rect(screen, (119, 132, 160), (divider, row_y, 5, 92))
-            car_x = 280 + int((player["progress"] % 100) * 6.0)
             lane_x = 360 + player["lane"] * 230
             pygame.draw.rect(screen, SNAKE_COLORS[index], (lane_x, row_y + 53, 40, 25))
             pygame.draw.rect(screen, (18, 23, 42), (lane_x + 7, row_y + 48, 24, 10))
             draw_text("P%d" % (index + 1), SMALL, WHITE, 255, row_y + 7)
             for obstacle in state["obstacles"]:
-                if abs(obstacle[1] - player["progress"]) < 24:
+                gap = obstacle[1] - player["progress"]
+                if -2 <= gap <= 24:
                     obs_x = 370 + obstacle[0] * 230
-                    pygame.draw.rect(screen, (240, 124, 84), (obs_x, row_y + 32, 28, 34))
+                    obs_y = row_y + 8 + int((1 - max(0, gap) / 24) * 35)
+                    pygame.draw.rect(screen, (240, 124, 84), (obs_x, obs_y, 28, 28))
             draw_text("FINIS", SMALL, YELLOW, 875, row_y + 8)
         draw_text("TUS: SERIT DEGISTIR", SMALL, MUTED, 452, 600)
 
@@ -1210,8 +1650,7 @@ def draw_arcade(mouse_pos):
         pygame.draw.rect(screen, (116, 185, 188), (590, 180, 4, 360))
         x, y = state["ball"]
         pygame.draw.rect(screen, (240, 238, 194), (int(x) - 10, int(y) - 10, 20, 20))
-        side_map = {2: ["left", "right"], 3: ["left", "top", "right"],
-                    4: ["left", "top", "right", "bottom"]}[player_count]
+        side_map = tennis_sides()
         for index, side in enumerate(side_map):
             color = SNAKE_COLORS[index]
             if side == "left":
@@ -1223,8 +1662,10 @@ def draw_arcade(mouse_pos):
             else:
                 paddle = pygame.Rect(545, 515, 90, 18)
             pygame.draw.rect(screen, color, paddle)
+            label_pos = {"left": (302, 365), "right": (876, 365),
+                         "top": (590, 228), "bottom": (590, 492)}[side]
             draw_text("P%d:%d" % (index + 1, players[index]["score"]), SMALL,
-                      color, paddle.centerx, paddle.centery, center=True)
+                      WHITE, *label_pos, center=True)
         draw_text("TOP SANA YAKLASINCA TUSUNA BAS", SMALL, WHITE, 420, 600)
 
     elif current_game == 10:
@@ -1243,6 +1684,7 @@ def draw_arcade(mouse_pos):
         pygame.draw.rect(screen, (249, 213, 91), (keeper_x - 34, 188, 68, 22))
         draw_text("TUSUNU TOP CEZA ALANINDAYKEN BAS", SMALL, MUTED, 390, 600)
 
+    draw_arena_theme(board)
     if state["message"] and state["time"] < state["message_until"]:
         draw_text(state["message"], FONT, YELLOW, WIDTH // 2, 625, center=True)
 
@@ -1250,20 +1692,85 @@ def draw_arcade(mouse_pos):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((5, 8, 22, 195))
         screen.blit(overlay, (0, 0))
+        draw_win_particles()
         winner = state["winner"]
         if winner is None:
             result = "BERABERE!"
             result_color = WHITE
         else:
-            result = "P%d KAZANDI!" % (winner + 1)
+            result = settings.name(winner) + " KAZANDI!"
             result_color = SNAKE_COLORS[winner]
         draw_text(result, BIG, result_color, WIDTH // 2, 300, center=True)
-        draw_text("Yeniden oyna: R / SPACE   -   Menu: ESC", FONT, WHITE,
-                  WIDTH // 2, 364, center=True)
+        draw_result_caption()
+        draw_button(REPLAY_RECT, result_label(), (57, 112, 139), mouse_pos, SMALL)
+        draw_button(RESULT_MENU_RECT, "MENU", (61, 70, 116), mouse_pos, SMALL)
+
+
+def draw_arena_theme(rect):
+    theme = settings.data["theme"]
+    if not theme:
+        return
+    colors = ((0, 0, 0), (91, 180, 235), (80, 170, 105), (235, 138, 88))
+    tint = pygame.Surface(rect.size, pygame.SRCALPHA)
+    tint.fill((*colors[theme], 15))
+    screen.blit(tint, rect.topleft)
+    accent = colors[theme]
+    for x, y in ((rect.left + 5, rect.top + 5), (rect.right - 17, rect.top + 5),
+                 (rect.left + 5, rect.bottom - 17), (rect.right - 17, rect.bottom - 17)):
+        pygame.draw.rect(screen, accent, (x, y, 12, 4))
+        pygame.draw.rect(screen, accent, (x, y, 4, 12))
+
+
+def draw_win_particles():
+    tick = pygame.time.get_ticks() / 1000.0
+    for i in range(45):
+        x = (i * 137 + 41) % WIDTH
+        y = int((i * 83 + tick * (35 + i % 5 * 9)) % HEIGHT)
+        pygame.draw.rect(screen, SNAKE_COLORS[i % 4], (x, y, 5 + i % 3 * 2, 5 + i % 3 * 2))
+
+
+def draw_result_caption():
+    if tournament_state:
+        label = "Turnuva %d/%d  |  R / SPACE: sonraki" % (
+            tournament_state["round"] + 1, len(tournament_state["games"]))
+    else:
+        label = "Yeniden oyna: R / SPACE   |   Menu: ESC"
+    draw_text(label, FONT, WHITE, WIDTH // 2, 364, center=True)
+
+
+def draw_extra(mouse_pos):
+    ui = {"text": draw_text, "button": draw_button, "avatar": draw_pixel_avatar,
+          "small": SMALL, "medium": MEDIUM, "big": BIG}
+    extra_round.draw(screen, ui, settings, PLAYER_KEYS, GAME_ACTION_KEYS, mouse_pos)
+    draw_arena_theme(pygame.Rect(216, 158, 748, 418))
+    if extra_round.over:
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((5, 8, 22, 195))
+        screen.blit(overlay, (0, 0))
+        draw_win_particles()
+        winner = extra_round.winner
+        label = "BERABERE!" if winner is None else settings.name(winner) + " KAZANDI!"
+        draw_text(label, BIG, WHITE if winner is None else SNAKE_COLORS[winner],
+                  WIDTH // 2, 300, center=True)
+        draw_result_caption()
+        draw_button(REPLAY_RECT, result_label(), (57, 112, 139), mouse_pos, SMALL)
+        draw_button(RESULT_MENU_RECT, "MENU", (61, 70, 116), mouse_pos, SMALL)
+
+
+def score_signature():
+    if page == "snake":
+        return tuple(len(s["body"]) for s in snakes)
+    if page == "arcade":
+        return tuple(p["score"] for p in arcade_state["players"])
+    if page == "extra":
+        return tuple(p["score"] for p in extra_round.players)
+    return ()
 
 
 def main():
-    global page, player_count, selected_game, notice_until
+    global page, player_count, selected_game, notice_until, round_delay
+    last_page = None
+    transition = 0.0
 
     running = True
     while running:
@@ -1275,62 +1782,70 @@ def main():
                 running = False
 
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if page == "snake":
-                        page = "games"
-                    elif page == "arcade":
-                        page = "games"
-                    elif page == "detail":
-                        page = "games"
+                if page in FEATURE_PAGES and feature_keydown(event):
+                    continue
+                if event.key == pygame.K_F11:
+                    toggle_fullscreen()
+                elif event.key == pygame.K_ESCAPE:
+                    if page in ("snake", "arcade", "extra"):
+                        leave_game()
+                    elif page in FEATURE_PAGES:
+                        handle_feature_command(("back",))
                     elif page == "games":
                         page = "home"
+                    elif page == "detail":
+                        page = "games"
                     else:
                         running = False
                 elif page == "arcade":
                     if arcade_state["over"] and event.key in (pygame.K_r, pygame.K_SPACE):
-                        start_minigame(current_game)
-                    else:
+                        continue_round()
+                    elif round_delay <= 0:
+                        if current_game in (1, 5):
+                            if any(event.key == keys[direction]
+                                   for keys in PLAYER_KEYS[:player_count]
+                                   for direction in ("up", "down", "left", "right")):
+                                movement_pulses[event.key] = 0.075
                         handle_arcade_keydown(event.key)
                 elif page == "snake":
                     if snake_over and event.key in (pygame.K_r, pygame.K_SPACE):
-                        reset_snake_game()
+                        continue_round()
                     elif not snake_over:
-                        for index, keys in enumerate(PLAYER_KEYS[:player_count]):
-                            directions = {
-                                keys["up"]: (0, -1), keys["left"]: (-1, 0),
-                                keys["down"]: (0, 1), keys["right"]: (1, 0),
-                            }
-                            if event.key in directions and snakes[index]["alive"]:
-                                new_direction = directions[event.key]
-                                old_x, old_y = snakes[index]["direction"]
-                                if new_direction != (-old_x, -old_y):
-                                    snakes[index]["direction"] = new_direction
-                                break
+                        queue_snake_direction(event.key)
+                elif page == "extra":
+                    if extra_round.over and event.key in (pygame.K_r, pygame.K_SPACE):
+                        continue_round()
+                    elif round_delay <= 0:
+                        if current_game in (11, 12, 14, 17):
+                            if any(event.key == keys[d] for keys in PLAYER_KEYS[:player_count]
+                                   for d in DIRECTIONS):
+                                movement_pulses[event.key] = 0.075
+                        extra_round.keydown(event.key, PLAYER_KEYS, GAME_ACTION_KEYS)
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if page == "home":
+                if audio:
+                    audio.play("click")
+                if page in ("snake", "arcade", "extra"):
+                    is_over = (snake_over if page == "snake" else arcade_state["over"]
+                               if page == "arcade" else extra_round.over)
+                    if is_over and REPLAY_RECT.collidepoint(event.pos):
+                        continue_round()
+                    elif GAME_MENU_RECT.collidepoint(event.pos) or (
+                            is_over and RESULT_MENU_RECT.collidepoint(event.pos)):
+                        leave_game()
+                elif page == "home":
                     play_rect = pygame.Rect(WIDTH // 2 - 155, 421, 310, 70)
                     if play_rect.collidepoint(event.pos):
                         page = "games"
 
                 elif page == "games":
-                    back_rect = pygame.Rect(1000, 43, 120, 44)
-                    if back_rect.collidepoint(event.pos):
-                        page = "home"
-                        continue
-
-                    for rect, count in [
-                        (pygame.Rect(190 + index * 74, 124, 58, 45), count)
-                        for index, count in enumerate((2, 3, 4))
-                    ]:
+                    handle_games_click(event.pos)
+                elif page in FEATURE_PAGES:
+                    for rect, _, command in feature_menu.buttons(
+                            page, settings, MINI_GAMES, PLAYER_KEYS, GAME_ACTION_KEYS,
+                            tournament_state):
                         if rect.collidepoint(event.pos):
-                            player_count = count
-                            break
-
-                    for position, index in enumerate(available_game_indices()):
-                        rect = game_card_rect(position)
-                        if rect.collidepoint(event.pos):
-                            start_minigame(index)
+                            handle_feature_command(command)
                             break
 
                 elif page == "detail":
@@ -1341,13 +1856,21 @@ def main():
                     elif add_rect.collidepoint(event.pos):
                         notice_until = pygame.time.get_ticks() + 2100
 
+        scores_before = score_signature()
         screen.blit(BACKGROUND, (0, 0))
         if page == "snake":
-            update_snake_round(delta)
+            if round_delay <= 0:
+                update_snake_round(delta)
             draw_snake_game(mouse_pos)
         elif page == "arcade":
-            update_arcade(delta)
+            if round_delay <= 0:
+                update_arcade(delta)
             draw_arcade(mouse_pos)
+        elif page == "extra":
+            if round_delay <= 0:
+                extra_round.update(delta, PLAYER_KEYS, movement_keys())
+                decay_movement_pulses(delta)
+            draw_extra(mouse_pos)
         else:
             draw_particles(delta)
 
@@ -1357,13 +1880,38 @@ def main():
             draw_game_selection(mouse_pos)
         elif page == "detail":
             draw_game_detail(mouse_pos)
+        elif page in FEATURE_PAGES:
+            ui = {"text": draw_text, "button": draw_button, "small": SMALL,
+                  "medium": MEDIUM, "big": BIG}
+            feature_menu.draw(page, screen, ui, settings, MINI_GAMES, PLAYER_KEYS,
+                              GAME_ACTION_KEYS, tournament_state, mouse_pos)
 
+        scores_after = score_signature()
+        if audio and scores_before and any(a > b for a, b in zip(scores_after, scores_before)):
+            audio.play("point")
+        record_finished_round()
+        if page in ("snake", "arcade", "extra") and round_delay > 0:
+            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            overlay.fill((5, 8, 22, 140))
+            screen.blit(overlay, (0, 0))
+            draw_text("HAZIR %d" % math.ceil(round_delay), BIG, YELLOW,
+                      WIDTH // 2, 310, center=True)
+            round_delay = max(0.0, round_delay - delta)
+        if page != last_page:
+            last_page, transition = page, 0.16
+        if transition > 0:
+            fade = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            fade.fill((12, 18, 42, int(90 * transition / 0.16)))
+            screen.blit(fade, (0, 0))
+            transition = max(0.0, transition - delta)
         show_message()
         pygame.display.flip()
 
     pygame.quit()
     sys.exit()
 
+
+apply_runtime_settings()
 
 if __name__ == "__main__":
     main()
