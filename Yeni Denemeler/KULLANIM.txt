@@ -1,0 +1,220 @@
+TWO THREE FOUR PLAYER GAMES - YENI BILGISAYARDA KURULUM
+=======================================================
+
+Bu bolum, Windows bilgisayarinda Python veya proje dosyalari olmadigini varsayar.
+Eski kullanim ve gelistirme notlari asagida korunmustur. Bu bolumdeki yeni kurulum
+ve "GUNCEL KONTROLLER" bilgileri eski notlarla celisirse guncel bilgiler gecerlidir.
+
+GEREKENLER
+- Windows 10 veya 11 (64-bit onerilir).
+- Python 3.9.6 ve IDLE. IDLE, Python kurulumuna dahildir.
+- Proje klasorunun tamami: .py dosyasi, requirements.txt ve assets klasoru.
+- Internet baglantisi, yalnizca Python ve pygame-ce kurulurken gerekir.
+
+1. PROJE DOSYALARINI HAZIRLA
+- Proje arsivini indirip Belgeler gibi bir klasore cikart.
+- "Two Three Four Player Games.py" ve "requirements.txt" ayni klasorde olmali.
+- "assets\MinecraftSeven.ttf" dosyasi assets klasorunde kalmali. Sadece .py
+  dosyasini alip baska yere tasima; yazi tipi bu dosyadan yuklenir.
+
+2. PYTHON 3.9.6 KUR
+- Resmi Python 3.9.6 Windows indirme sayfasini ac:
+  https://www.python.org/downloads/release/python-396/
+- 64-bit Windows icin "Windows installer (64-bit)" dosyasini indir.
+- Kurulum baslangic ekraninda "Add Python 3.9 to PATH" secenegini isaretle.
+- Install Now ile kurulumu tamamla. IDLE ve Python Launcher secili kalsin.
+- Python 3.9.6'yi kurduktan sonra bilgisayari yeniden baslatmak gerekmez.
+
+3. GEREKLI OYUN KUTUPHANESINI KUR
+- Dosya Gezgini'nde proje klasorunu ac.
+- Adres cubuguna cmd yazip Enter'a bas. Komut Istemi bu klasorde acilir.
+- Su komutu calistir:
+  py -3.9 -m pip install -r requirements.txt
+- requirements.txt yalnizca pygame-ce paketini kurar. Pillow, numpy, PyTMX veya
+  pytweening bu oyunun su anki surumunu calistirmak icin gerekli degildir.
+- pygame-ce 2.5.6 secildi; bu surum Python 3.9'u destekler ve Windows CPython 3.9
+  icin hazir kurulum paketi vardir. pygame-ce 2.5.8 Python 3.10 veya ustunu ister.
+
+Komut Istemi proje klasorunde degilse, once su komutu kullan (klasor yolunu kendine
+gore degistir):
+  cd /d "C:\Users\KULLANICI_ADI\Documents\Yeni Denemeler"
+Sonra yukaridaki pip komutunu tekrar calistir. "requirements.txt bulunamadi"
+hatasinda da Komut Istemi'nin proje klasorunde oldugunu kontrol et.
+
+4. IDLE'DE OYUNU AC
+- Baslat menusunden "IDLE (Python 3.9 64-bit)" uygulamasini ac.
+- IDLE'de File > Open secip "Two Three Four Player Games.py" dosyasini ac.
+- F5 tusuna basarak calistir.
+- Oyun acilinca OYUNLARA GOZ AT'a tikla; once oyuncu sayisini, sonra oyun kartini sec.
+- Calisma penceresini kapatmak icin sag ustteki X dugmesine bas.
+
+SIK GORULEN KURULUM HATALARI
+- "No module named pygame": Proje klasorunde Komut Istemi acip
+  py -3.9 -m pip install -r requirements.txt komutunu calistir.
+- "Could not open requirements.txt": Komut Istemi yanlis klasorde. Dosya Gezgini
+  adres cubuguna cmd yazma adimini uygula veya yukaridaki cd komutunu kullan.
+- MinecraftSeven.ttf bulunamiyor: .py dosyasinin yaninda assets klasoru ve icinde
+  MinecraftSeven.ttf oldugunu kontrol et.
+- "py -3.9 bulunamadi": Python 3.9.6 ve Python Launcher kurulumunu kontrol et.
+  Alternatif olarak, Python 3.9'un kurulu oldugu klasordeki python.exe ile
+  -m pip install -r requirements.txt komutunu calistir.
+
+
+TWO THREE FOUR PLAYER GAMES - KULLANIM
+======================================
+
+PROJE
+2, 3 veya 4 kisinin ayni bilgisayarda kisa mini oyunlar oynadigi, piksel art
+tarzinda bir oyun koleksiyonu. Oyunlar hizli, tek tuslu ve ayni ekranda oynanan
+parti oyunu mantigindan esinlenir.
+
+CALISTIRMA
+1. IDLE 3.12'yi ac.
+2. File > Open ile "Two Three Four Player Games.py" dosyasini ac.
+3. F5'e bas.
+4. Ana ekranda OYUNLARA GOZ AT'a tikla.
+5. Oyun sayfasinda 2, 3 veya 4 oyuncu sec; sonra bir oyun kartina tikla.
+6. Oyun ekraninin ust kisminda o oyun ve oyuncu sayisi icin tuslari gorebilirsin.
+7. Oyunu kapatmak icin pencerenin X dugmesine bas.
+
+DOSYALAR
+- Two Three Four Player Games.py: Butun oyun kodlari tek Python dosyasinda.
+- assets/MinecraftSeven.ttf: Minecraft Seven / Mojang piksel tarzinda yazi tipi.
+- requirements.txt: Gerekli tek Python paketi olan pygame-ce.
+- Bu dosya: Oyun kurallari ve tus duzenleri.
+
+OYUNLAR
+1. Yilan Arenasi: Yildizlari topla; duvara, kendine veya rakibe carpma. Son
+   hayatta kalan kazanir. Tusuna her basista yilan saga 90 derece doner.
+2. Tank Savasi: Tusuna basip en yakin rakibe mermi at; rakip tanki vur.
+3. Tavuk Yarisi: Engeller yaklasirken tusuna basip zipla; son kalan kazanir.
+4. Akvaryum Baligi: Balik gorunmeden basma. Balik cikinca ilk yakalayan puan alir;
+   3 balik yakalayan kazanir.
+5. Ralli Yarisi: Arac otomatik ilerler. Virajdayken tusuna basip drift yap;
+   3 turu ilk bitiren kazanir.
+6. Sumo: Tusuna basarak en yakin rakibi it; ring disina cikan elenir.
+7. Mikro Hiz Yarisi: Tusuna basip serit degistir, engellerden kac ve finise ulas.
+8. Kaykay Yarisi: Tusuna hizli hizli basarak finise ulasmaya calis.
+9. Guvercin Besleme: Agiz acikken tusuna basip ekmek at; 3 isabet yap.
+10. Uzayli Tenis: Top sana yaklasinca tusuna basip geri vur; 5 isabet yap.
+11. Futbol: Top atis alanindayken tusuna bas. Kaleciyi gecirip 3 gol at.
+Not: Orijinal uygulamada 30 mini oyun bulunuyor. Burada adi acikca listelenen
+11 oyun uygulandi; diger oyunlarin adlari ve kurallari netlestikce eklenebilir.
+
+OYUNCU SAYISINA GORE AYRI TUS DUZENLERI
+Her satirdaki tuslar soldan saga P1, P2, P3, P4 sirasindadir.
+2 oyuncu modunda ilk iki tus, 3 oyuncuda ilk uc tus, 4 oyuncuda dort tus kullanilir.
+Her oyun ve oyuncu sayisi icin ayri tus seti tanimlidir.
+
+Oyun                  2 Oyuncu             3 Oyuncu               4 Oyuncu
+Yilan                 A / L                Q / P / I              A / Sag / I / M
+Tank Savasi           S / F                D / Sol / K            S / Sol / K / N
+Tavuk Yarisi          D / Yukari           W / Yukari / O         D / Yukari / O / Virgül
+Akvaryum Baligi       F / Asagi            E / Asagi / P          F / Asagi / P / Nokta
+Ralli Yarisi          G / H                Z / X / U              G / Sol / U / J
+Sumo                  H / J                R / Asagi / Y          H / Asagi / Y / K
+Mikro Hiz Yarisi      Q / E                W / Yukari / B         Q / Yukari / B / N
+Kaykay Yarisi         W / Z                A / Sag / V            W / Sag / V / X
+Guvercin Besleme      E / R                E / Sol Ctrl / Z       E / Sol Ctrl / Z / L
+Uzayli Tenis          T / Y                I / Sag Ctrl / C       T / Sag Ctrl / C / V
+Futbol                R / T                Y / Space / F          R / Space / F / O
+
+GENEL KONTROLLER
+- Fare sol tusu: menu dugmeleri, oyuncu sayisi ve oyun secimi.
+- ESC: oyun ekranindan listeye, listeden ana menuye don.
+- Raund bittiginde R veya Space: yeniden baslat.
+- Oyun penceresinin X dugmesi: programi kapat.
+
+GELISTIRME NOTU
+- Pencere 1180x740'tir; ekranin cozunurlugu kucultulup buyutulmez.
+- Piksel art karakterler, yildizlar, engeller ve dekor kare bloklardan cizilir.
+- Yeni oyun, kontrol veya ozellik eklenince bu dosya da guncellenir.
+- Bu proje hayran yapimi bir denemedir; resmi uygulama veya Mojang urunu degildir.
+
+
+GUNCEL KONTROLLER (2026-12-16)
+============================
+Eski kontrol tablosu yukarida arsiv amaciyla korunmustur. Oyun ekraninin ust
+kismindaki P1/P2/P3/P4 panelleri, secili oyun ve oyuncu sayisi icin guncel tuslari
+gosterir. 2 oyuncuda P1 ve P2, 3 oyuncuda bunlara P3, 4 oyuncuda P4 de kullanilir.
+
+Oyuncu tus bolgeleri:
+- P1: WASD yon tuslari.
+- P2: Ok tuslari.
+- P3: IJKL yon tuslari.
+- P4: TFGH yon tuslari.
+- Aksiyon tusu her mini oyunda degisir; asagidaki tabloda P1/P2/P3/P4 sirasiyla
+  verilmistir. 2 oyuncu modunda ilk iki, 3 oyuncuda ilk uc, 4 oyuncuda dort tus
+  kullanilir. Oyun ekraninin ustundeki paneller de secilen oyunun tuslarini yazar.
+
+Oyun                  P1       P2          P3       P4
+Yilan                 WASD     OKLAR       IJKL     TFGH (yon tuslari)
+Tank Savasi           SPACE    ENTER       U        1
+Tavuk Yarisi          Q        Sag Ctrl    O        2
+Akvaryum Baligi       E        Sag Shift   P        3
+Ralli Yarislari       Z        Backspace   V        4
+Sumo                  X        Sag Alt     B        5
+Mikro Hiz Yarisi      A/D      Sol/Sag     J/L      F/H (serit)
+Kaykay Yarisi         C        TAB         N        6
+Guvercin Besleme      V        -           C        7
+Uzayli Tenis          B        =           Z        8
+Futbol                N        [           X        9
+
+Oyunlara gore tus gorevi:
+- Yilan Arenasi: yon tuslari yilanin yonunu dogrudan degistirir. Ters yonde donus
+  engellenir; yildizlari topla ve rakiplere/duvarlara carpma.
+- Tank Savasi: yon tuslari tanki hareket ettirir ve namlu yonunu belirler; aksiyon
+  tusu namlunun baktigi yone ates eder. Tanklar engellerden gecemez; bir isabet
+  oyuncuyu eler. Bu, bilgisayar klavyesi icin yaptigimiz oynanabilir uyarlamadir.
+- Tavuk Yarisi: aksiyon tusuyla yercekimi tarafini degistir; ust/alt platformlardaki
+  bosluklardan kac. Son kalan kazanir.
+- Akvaryum Baligi: balik cikinca aksiyon tusuna bas; ilk basan puan alir, 3 puan
+  kazandirir.
+- Ralli Yarislari: viraj zamanlamasinda aksiyon tusuna bas; yaris 3 turdur.
+- Sumo: yon tuslariyla ringde ilerle; aksiyon tusuyla en yakin rakibi it.
+- Mikro Hiz Yarisi: sol/sag tuslariyla serit degistir; engellerden kac.
+- Kaykay Yarisi: finise daha hizli ulasmak icin aksiyon tusuna arka arkaya bas.
+- Guvercin Besleme: agiz acikken aksiyon tusuyla kirinti firlat; hedefin agzina
+  gercekten degince puan al.
+- Uzayli Tenis: top oyuncunun tarafina yaklastiginda aksiyon tusuyla geri vur.
+- Futbol: top uygun atis alanindayken aksiyon tusuyla sut cek.
+
+Her mini oyunun PC uyarlamasi 2, 3 ve 4 oyuncu modlarinda calisacak sekilde
+yapilandirilmistir. Oyuncu sayisi secimi, GAME_PLAYER_COUNTS listesindeki destek
+bilgisine gore kartlari filtreler. Su an 11 kartin tamami uc modu da destekledigi
+icin 2/3/4 secimlerinde 11 kart gorunur. Bir oyunun destegi degisirse yalnizca bu
+listedeki sayilar guncellenir; o oyun desteklemedigi modda listelenmez.
+
+ARASTIRMA NOTU
+==============
+- Resmi Google Play aciklamasi oyunu 2-4 kisilik, tek dokunuslu bir mini oyun
+  koleksiyonu olarak tanimliyor ve bilinen oyunlarin temel hedeflerini listeliyor.
+- Oyun kurallari listede yazan hedeflere gore ele alindi. Klavye hareketi eklenen
+  Tank ve Sumo kontrolleri bu PC surumunun uyarlamasidir; mobil oyundaki dokunus
+  duzeninin birebir aynisi olduklari iddia edilmez.
+- YouTube gameplay kayitlarinda Ralli, Sumo, Tavuk Yarisi, Guvercin Besleme ve
+  tenis bolumlerinin goruntuleri incelendi. Play Store sayfasinda bu incelemede
+  acilabilen bir tanitim videosu bulunamadi; resmi aciklama temel kaynak olarak
+  kullanildi. Poki'de bu uygulamanin birebir sayfasi bulunamadi; baska oyunlarin
+  kurallari bu projeye kaynak olarak alinmadi.
+- Kaynaklar: Google Play: https://play.google.com/store/apps/details?id=com.ction.playergames&hl=tr
+  Gameplay: https://www.youtube.com/watch?v=q2Uvw-02wJ4
+  Gameplay: https://www.youtube.com/watch?v=KK6vhoD0udM
+
+GUNCELLEME NOTLARI
+==================
+2026-12-16
+- Sifirdan Windows kurulumu icin Python 3.9.6 ve IDLE adimlari eklendi; eski
+  kullanim notlari silinmeden korundu.
+- requirements.txt Python 3.9 uyumlu pygame-ce 2.5.6 surumune sabitlendi.
+- 2/3/4 oyuncu secimi desteklenen oyun kartlarini filtreleyecek sekilde baglandi.
+- Her mini oyun ve oyuncu icin ayri aksiyon tuslari; hareket oyunlarinda WASD, oklar,
+  IJKL ve TFGH yon tuslari eklendi.
+- Tank Savasi'na hareket, baktigi yone ates, engel carpismasi ve ekranda tus
+  gostergeleri eklendi.
+- Tavuk Yarisi, resmi aciklamadaki yercekimi/platform boslugu mekanigine gore
+  guncellendi; aksiyon tusu oyuncuyu ust ve alt platform arasinda gecirir.
+- Guvercin Besleme'de puan, kirinti ucusunun gaga bolgesine isabet etmesine bagli.
+- Yilan icin dogrudan yon tuslari; Sumo icin hareket ve itme; Mikro Hiz Yarisi icin
+  sol/sag serit tuslari eklendi.
+- Piksel art cizimleri, pencere boyutu ve MinecraftSeven yazitipi korundu.
