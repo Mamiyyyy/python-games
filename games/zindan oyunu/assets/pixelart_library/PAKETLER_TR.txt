@@ -1,0 +1,72 @@
+ZİNDAN MACERASI — PIXEL ART KÜTÜPHANESİ
+========================================
+
+Bu klasör, Zindan Macerası'nın görsel güncellemesi için seçilen pixel art
+paketlerini içerir. zindan_v10.py eski sürüm olarak duruyor; yeni
+zindan_v11.py aşağıdaki paketlerden seçilmiş görselleri kullanıyor.
+
+1) kenney_tiny_dungeon/
+   Zindan zemini/duvarı, kapılar, eşyalar, silahlar ve karakter görselleri.
+   16×16 piksel; Kenney'nin Tiny görsel ailesi.
+   Lisans: CC0. İzin veya sanatçı adı eklemek gerekmiyor; Kenney'ye teşekkür
+   etmek isteğe bağlı.
+   Kaynak: https://kenney.nl/assets/tiny-dungeon
+
+2) tiny_creatures/
+   180 adet 16×16 yaratık ve hayvan. Goblin, iskelet ve farklı ejderhalar
+   gibi oyundaki canavar türlerine uyabilecek görseller içeriyor.
+   Tiny Dungeon ile uyumlu. Kaynak sayfası, bu paketin çok sayıda yaratık
+   sunduğunu fakat animasyon ağırlıklı olmadığını belirtiyor.
+   Lisans: CC0. Clint Bellanger'a teşekkür etmek isteğe bağlı.
+   Kaynak: https://opengameart.org/content/tiny-creatures
+
+3) kenney_pixel_adventure_ui/
+   Menü, seçim kartı, buton, panel ve HUD görünümü için 500'den fazla
+   pixel art PNG parçası; ince ve kalın kenarlıklı sürümleri var.
+   Lisans: CC0. Kenney'ye teşekkür etmek isteğe bağlı.
+   Kaynak: https://opengameart.org/content/ui-pack-pixel-adventure
+
+4) basic_pixel_animated_spells/
+   Ateş, su/buz ve toprak temalı 4 basit animasyonlu büyü efekti.
+   GIF'ler, sprite sheet ve PSD çalışma dosyaları pakete dahil.
+   Efektlerin çizim tarzı diğer paketlerle tam aynı olmayabilir; önce
+   ekranda deneyip uyarsa kullanacağız.
+   Lisans: CC0 (kaynak sayfasında belirtilmiş).
+   Kaynak: https://opengameart.org/content/basic-pixel-animated-spells
+
+5) icon_pack_16x16/ (oyuncunun gönderdiği paket)
+   16×16 iksir, kalp, para, kılıç, kalkan, çanta ve durum simgeleri.
+   V11'de can/altın göstergesinde, eylem düğmelerinde ve ödül kartlarında
+   kullanılıyor.
+   Lisans dosyası paketin içindedir: kişisel/ticari projelerde kullanmaya,
+   değiştirmeye ve projeye katmaya izin veriyor. Tek başına paket olarak
+   yeniden dağıtmak veya resmi kendininmiş gibi göstermek yasak.
+   Sanatçı: Omar Ibrahem. İsteğe bağlı teşekkür: https://omar-ibrahem.itch.io
+
+LİSANS NOTU
+-----------
+Her paketin özgün ZIP dosyası ve varsa kendi License.txt dosyası yanında
+saklanıyor. Paketleri kullanırken en güncel lisans bilgisini yukarıdaki
+üretici/kaynak sayfalarından yeniden kontrol et.
+
+GÖRSEL YOL HARİTASI
+-------------------
+- Oda zemini, duvar, kapı ve dekor: Tiny Dungeon.
+- Oyuncu ve eşya görselleri: Tiny Dungeon içinden seçilecek.
+- Yeni canavarlar ve boss görünümleri: Tiny Creatures içinden seçilecek.
+- Menü kartları, düğmeler ve oyun panelleri: Pixel Adventure UI kullanılıyor.
+- Saldırı vurgusu: Animated Spells çizelgesinden ayrılan küçük PNG kareleriyle
+  animasyon yapılıyor; oyunda GIF/PSD okuyacak ek Python paketi gerekmiyor.
+- İksir, kalp, altın, kılıç, kalkan ve çanta simgeleri: oyuncunun gönderdiği
+  16x16 Icon Pack içinden kullanılacak.
+- Şu anki saldırı vurgusu basit bir toprak/çarpma animasyonu. Ayrı bir kılıç
+  kesme efekti, hasar parlaması, savunma efekti ve oda animasyonları hâlâ
+  eksik; görsel tarzına uyanları sonraki küçük güncellemede ekleyebiliriz.
+
+USB'YE TAŞIMA
+-------------
+zindan_v11.py'nin pixel art görsellerini açması için assets klasörü aynı ana
+klasörde kalmalı ve oyunla birlikte USB'ye kopyalanmalı. Görseller PNG'dir;
+animasyon kareleri önceden PNG'ye çevrildiği için yeni Python paketi gerekmez.
+16x16 Icon Pack'i oyun projesinin parçası olarak kullan; tek başına asset
+paketi halinde paylaşma.

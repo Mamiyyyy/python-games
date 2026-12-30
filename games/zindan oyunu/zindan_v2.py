@@ -1,0 +1,622 @@
+import pygame
+import random
+import sys
+
+pygame.init()
+W, H = 800, 600
+ekran = pygame.display.set_mode((W, H))
+pygame.display.set_caption("Zindan Macerası")
+saat = pygame.time.Clock()
+
+TOPLAM_ODA = 6
+
+
+def font(boyut, kalin=False):
+    return pygame.font.SysFont("arial", boyut, bold=kalin)
+
+
+F_BUYUK = font(52, True)
+F_ORTA = font(22, True)
+F_KUCUK = font(17)
+F_MINIK = font(14)
+
+
+def yazi(metin, f, renk, pos, orta=False):
+    img = f.render(metin, True, renk)
+    r = img.get_rect()
+    if orta:
+        r.center = pos
+    else:
+        r.topleft = pos
+    ekran.blit(img, r)
+
+
+def sar(metin, f, genis):
+    """Uzun yazıyı satırlara böler."""
+    satirlar = []
+    s = ""
+    for k in metin.split(" "):
+        t = (s + " " + k).strip()
+        if f.size(t)[0] <= genis:
+            s = t
+        else:
+            satirlar.append(s)
+            s = k
+    satirlar.append(s)
+    return satirlar
+
+
+# ------------------------------------------------------------
+#  ÇİZİMLER (resim dosyası yok, hepsini kodla çiziyoruz)
+# ------------------------------------------------------------
+def yuzey(w, h):
+    return pygame.Surface((w, h), pygame.SRCALPHA)
+
+
+def kahraman_yap():
+    sf = yuzey(120, 140)
+    pygame.draw.rect(sf, (40, 40, 90), (45, 100, 12, 35))
+    pygame.draw.rect(sf, (40, 40, 90), (63, 100, 12, 35))
+    pygame.draw.rect(sf, (60, 90, 200), (38, 55, 44, 50), border_radius=6)
+    pygame.draw.rect(sf, (120, 80, 40), (38, 92, 44, 6))
+    pygame.draw.circle(sf, (240, 200, 160), (60, 38), 18)
+    pygame.draw.rect(sf, (170, 170, 180), (42, 16, 36, 16), border_radius=8)
+    pygame.draw.circle(sf, (0, 0, 0), (54, 40), 2)
+    pygame.draw.circle(sf, (0, 0, 0), (66, 40), 2)
+    pygame.draw.line(sf, (215, 215, 225), (88, 75), (115, 20), 6)
+    pygame.draw.line(sf, (120, 80, 40), (80, 72), (98, 66), 5)
+    pygame.draw.circle(sf, (140, 90, 40), (32, 75), 16)
+    pygame.draw.circle(sf, (220, 180, 60), (32, 75), 8)
+    return sf
+
+
+def goblin_yap():
+    sf = yuzey(200, 200)
+    pygame.draw.rect(sf, (60, 130, 50), (75, 110, 50, 55), border_radius=8)
+    pygame.draw.rect(sf, (50, 110, 40), (80, 160, 16, 30))
+    pygame.draw.rect(sf, (50, 110, 40), (104, 160, 16, 30))
+    pygame.draw.circle(sf, (90, 175, 70), (100, 85), 28)
+    pygame.draw.polygon(sf, (90, 175, 70), [(75, 80), (40, 65), (74, 100)])
+    pygame.draw.polygon(sf, (90, 175, 70), [(125, 80), (160, 65), (126, 100)])
+    pygame.draw.circle(sf, (230, 40, 40), (90, 82), 5)
+    pygame.draw.circle(sf, (230, 40, 40), (110, 82), 5)
+    pygame.draw.line(sf, (30, 60, 30), (88, 98), (112, 98), 3)
+    pygame.draw.rect(sf, (255, 255, 255), (92, 98, 4, 6))
+    pygame.draw.rect(sf, (255, 255, 255), (104, 98, 4, 6))
+    pygame.draw.line(sf, (110, 70, 30), (140, 170), (165, 115), 9)
+    return sf
+
+
+def iskelet_yap():
+    sf = yuzey(200, 200)
+    beyaz = (235, 235, 225)
+    pygame.draw.circle(sf, beyaz, (100, 70), 30)
+    pygame.draw.rect(sf, beyaz, (85, 90, 30, 18))
+    pygame.draw.circle(sf, (10, 10, 10), (90, 66), 8)
+    pygame.draw.circle(sf, (10, 10, 10), (110, 66), 8)
+    pygame.draw.polygon(sf, (10, 10, 10), [(100, 76), (95, 86), (105, 86)])
+    for i in range(5):
+        pygame.draw.line(sf, (10, 10, 10), (88 + 6 * i, 96), (88 + 6 * i, 106), 2)
+    pygame.draw.rect(sf, beyaz, (96, 100, 8, 60))
+    for i in range(4):
+        pygame.draw.line(sf, beyaz, (75, 112 + i * 12), (125, 112 + i * 12), 4)
+    pygame.draw.rect(sf, beyaz, (82, 160, 36, 10))
+    pygame.draw.rect(sf, beyaz, (84, 168, 8, 24))
+    pygame.draw.rect(sf, beyaz, (108, 168, 8, 24))
+    pygame.draw.line(sf, beyaz, (75, 115), (55, 150), 5)
+    pygame.draw.line(sf, beyaz, (125, 115), (145, 150), 5)
+    pygame.draw.line(sf, (160, 160, 170), (145, 150), (165, 100), 5)
+    return sf
+
+
+def orumcek_yap():
+    sf = yuzey(200, 200)
+    bacak = (40, 25, 55)
+    for i in range(4):
+        y0 = 135 + i * 7
+        sol = [(75, y0), (45, y0 - 25 + i * 3), (30, 188)]
+        sag = [(125, y0), (155, y0 - 25 + i * 3), (170, 188)]
+        pygame.draw.lines(sf, bacak, False, sol, 4)
+        pygame.draw.lines(sf, bacak, False, sag, 4)
+    pygame.draw.ellipse(sf, (50, 30, 70), (70, 115, 60, 55))
+    pygame.draw.circle(sf, (75, 45, 95), (100, 112), 20)
+    for x, y in [(92, 106), (108, 106), (96, 114), (104, 114)]:
+        pygame.draw.circle(sf, (240, 40, 40), (x, y), 4)
+    pygame.draw.polygon(sf, (255, 255, 255), [(92, 124), (96, 124), (94, 134)])
+    pygame.draw.polygon(sf, (255, 255, 255), [(104, 124), (108, 124), (106, 134)])
+    return sf
+
+
+def ejderha_yap():
+    sf = yuzey(200, 200)
+    pygame.draw.polygon(sf, (150, 30, 30), [(80, 100), (15, 30), (50, 105)])
+    pygame.draw.polygon(sf, (150, 30, 30), [(120, 100), (185, 30), (150, 105)])
+    pygame.draw.polygon(sf, (200, 50, 40), [(140, 150), (195, 175), (185, 150)])
+    pygame.draw.ellipse(sf, (200, 50, 40), (60, 90, 80, 80))
+    pygame.draw.ellipse(sf, (235, 175, 85), (75, 115, 50, 50))
+    pygame.draw.rect(sf, (170, 40, 35), (75, 165, 18, 25))
+    pygame.draw.rect(sf, (170, 40, 35), (107, 165, 18, 25))
+    pygame.draw.ellipse(sf, (210, 55, 45), (70, 45, 60, 50))
+    pygame.draw.polygon(sf, (240, 230, 200), [(78, 55), (68, 18), (92, 50)])
+    pygame.draw.polygon(sf, (240, 230, 200), [(122, 55), (132, 18), (108, 50)])
+    pygame.draw.circle(sf, (255, 220, 40), (88, 65), 7)
+    pygame.draw.circle(sf, (255, 220, 40), (112, 65), 7)
+    pygame.draw.circle(sf, (0, 0, 0), (88, 65), 3)
+    pygame.draw.circle(sf, (0, 0, 0), (112, 65), 3)
+    pygame.draw.line(sf, (90, 20, 20), (86, 84), (114, 84), 3)
+    return pygame.transform.smoothscale(sf, (300, 300))
+
+
+KAHRAMAN = kahraman_yap()
+CANAVAR_RESIM = {
+    "Goblin": goblin_yap(),
+    "İskelet": iskelet_yap(),
+    "Dev Örümcek": orumcek_yap(),
+    "Ejderha": ejderha_yap(),
+}
+
+
+def arka_plan_yap():
+    sf = pygame.Surface((W, 380))
+    sf.fill((30, 28, 45))
+    for satir in range(0, 340, 30):
+        kayma = (satir // 30 % 2) * 40
+        for sutun in range(-80, W, 80):
+            pygame.draw.rect(sf, (46, 43, 66), (sutun + kayma, satir, 78, 28), 2)
+    pygame.draw.rect(sf, (55, 45, 50), (0, 340, W, 40))
+    pygame.draw.line(sf, (90, 75, 80), (0, 340), (W, 340), 3)
+    return sf
+
+
+ARKA = arka_plan_yap()
+
+
+def mesale(x):
+    pygame.draw.rect(ekran, (110, 70, 30), (x - 6, 140, 12, 50))
+    r = random.randint(11, 15)
+    pygame.draw.circle(ekran, (240, 120, 30), (x, 130), r)
+    pygame.draw.circle(ekran, (255, 220, 80), (x, 132), r // 2)
+
+
+def sandik_ciz(x, y):
+    pygame.draw.rect(ekran, (120, 75, 35), (x - 45, y - 45, 90, 45))
+    pygame.draw.polygon(ekran, (150, 95, 45),
+                        [(x - 45, y - 45), (x - 35, y - 75), (x + 35, y - 75), (x + 45, y - 45)])
+    pygame.draw.rect(ekran, (255, 215, 0), (x - 45, y - 28, 90, 6))
+    pygame.draw.circle(ekran, (255, 215, 0), (x, y - 25), 8)
+
+
+def tuzak_ciz(x, y):
+    for i in range(6):
+        pygame.draw.polygon(ekran, (170, 170, 180),
+                            [(x - 54 + i * 18, y), (x - 45 + i * 18, y - 40), (x - 36 + i * 18, y)])
+
+
+def kapi_ciz(x, y):
+    pygame.draw.rect(ekran, (100, 65, 30), (x - 40, y - 115, 80, 115))
+    pygame.draw.circle(ekran, (100, 65, 30), (x, y - 115), 40)
+    pygame.draw.circle(ekran, (255, 215, 0), (x + 22, y - 55), 5)
+
+
+# ------------------------------------------------------------
+#  OYUN DURUMU
+# ------------------------------------------------------------
+o = {}
+
+
+def yeni_oyun(sinif="Savaşçı"):
+    sinif_ozellikleri = {
+        "Savaşçı": {"can": 120, "min_vurus": 8, "max_vurus": 20, "kritik": 15},
+        "Okçu": {"can": 95, "min_vurus": 10, "max_vurus": 24, "kritik": 20},
+        "Büyücü": {"can": 85, "min_vurus": 9, "max_vurus": 27, "kritik": 30},
+    }
+    ozellik = sinif_ozellikleri[sinif]
+    o.clear()
+    o.update({
+        "sinif": sinif, "isim": sinif, "maks_can": ozellik["can"],
+        "min_vurus": ozellik["min_vurus"], "max_vurus": ozellik["max_vurus"],
+        "kritik sans": ozellik["kritik"],
+        "can": ozellik["can"], "altin": 0, "iksir": 0, "oda": 0,
+        "canavar": None, "son": None, "olay": "giris",
+        "log": ["Karanlık bir zindanda uyandın...",
+                "Ejderhayı yenmek için " + str(TOPLAM_ODA) + " odayı geçmelisin!"],
+        "c_sallan": 0, "k_sallan": 0, "ucan": [], "savunuyor": False,
+        "kilic": 0, "zirh": 0, "dukkan": False,
+    })
+
+
+def yaz(m):
+    o["log"].append(m)
+    if len(o["log"]) > 40:
+        o["log"].pop(0)
+
+
+def ucan_ekle(metin, x, y, renk):
+    o["ucan"].append([metin, x, y, renk, 50])
+
+
+def canavar_baslat(ad, can, max_hasar, kacabilir):
+    o["canavar"] = {"ad": ad, "can": can, "maks": can,
+                    "max_hasar": max_hasar, "kacabilir": kacabilir}
+    o["olay"] = "canavar"
+    yaz(ad + " karşına çıktı!")
+
+
+def bitir(kazandi):
+    o["son"] = "kazandi" if kazandi else "kaybetti"
+    o["canavar"] = None
+    if kazandi:
+        yaz("EJDERHAYI YENDİN VE ZİNDANDAN ÇIKTIN!")
+    else:
+        yaz("Zindanda can verdin... Oyun bitti.")
+
+
+def canavar_vurur():
+    c = o["canavar"]
+    darbe = random.randint(5, c["max_hasar"])
+    if o["savunuyor"]:
+        darbe = max(1, (darbe + 1) // 2)
+        o["savunuyor"] = False
+        yaz("Savunman hasarı yarıya indirdi!")
+    darbe = max(1, darbe - o["zirh"])
+    o["can"] -= darbe
+    o["k_sallan"] = 12
+    ucan_ekle("-" + str(darbe), 200, 250, (255, 90, 90))
+    yaz(c["ad"] + " sana " + str(darbe) + " hasar verdi!")
+    if o["can"] <= 0:
+        o["can"] = 0
+        bitir(False)
+
+def ilerle():
+    o["oda"] += 1
+    yaz("--- ODA " + str(o["oda"]) + " / " + str(TOPLAM_ODA) + " ---")
+
+    if o["oda"] == TOPLAM_ODA:
+        yaz("Son oda! Yerler titriyor...")
+        canavar_baslat("Ejderha", 120, 25, False)
+        return
+
+    olay = random.choice(["canavar", "canavar", "sandik", "tuzak", "bos"])
+    o["olay"] = olay
+
+    if olay == "canavar":
+        ad = random.choice(["Goblin", "İskelet", "Dev Örümcek"])
+        canavar_baslat(ad, random.randint(30, 50), 15, True)
+    elif olay == "sandik":
+        if random.choice(["iksir", "altin"]) == "iksir":
+            o["iksir"] += 1
+            yaz("Bir sandık buldun! İçinden iksir çıktı.")
+            ucan_ekle("+1 iksir", 600, 250, (120, 255, 140))
+        else:
+            miktar = random.randint(15, 40)
+            o["altin"] += miktar
+            yaz("Bir sandık buldun! İçinden " + str(miktar) + " altın çıktı.")
+            ucan_ekle("+" + str(miktar) + " altın", 600, 250, (255, 215, 0))
+    elif olay == "tuzak":
+        hasar = random.randint(5, 20)
+        o["can"] -= hasar
+        o["k_sallan"] = 12
+        yaz("Tuzağa bastın! Sivri oklar " + str(hasar) + " can götürdü.")
+        ucan_ekle("-" + str(hasar), 200, 250, (255, 90, 90))
+        if o["can"] <= 0:
+            o["can"] = 0
+            bitir(False)
+    else:
+        yaz("Oda bomboş. Rahat bir nefes aldın.")
+
+
+def saldir():
+    c = o["canavar"]
+    vurus = random.randint(o["min_vurus"], o["max_vurus"]) + o["kilic"] * 3
+    krit = random.randint(1, 100) <= o["kritik sans"]
+    if krit:
+        vurus *= 2
+        yaz("KRİTİK VURUŞ!")
+    c["can"] -= vurus
+    o["c_sallan"] = 12
+    ucan_ekle(("KRİTİK! " if krit else "") + "-" + str(vurus), 600, 150,
+              (255, 220, 80) if krit else (255, 255, 255))
+    yaz("Vurdun! " + c["ad"] + " " + str(vurus) + " hasar aldı.")
+
+    if c["can"] <= 0:
+        kazanc = random.randint(10, 30)
+        o["altin"] += kazanc
+        yaz(c["ad"] + " yenildi! " + str(kazanc) + " altın düşürdü.")
+        ucan_ekle("+" + str(kazanc) + " altın", 600, 120, (255, 215, 0))
+        o["canavar"] = None
+        o["olay"] = "bos"
+        if o["oda"] == TOPLAM_ODA:
+            bitir(True)
+    else:
+        canavar_vurur()
+
+
+def savun():
+    if o["canavar"] is None:
+        return
+    yaz("Savunmaya geçtin!")
+    o["savunuyor"] = True
+    canavar_vurur()
+
+
+def kac():
+    if random.randint(1, 100) <= 40:
+        yaz("Kaçmayı başardın!")
+        o["canavar"] = None
+        o["olay"] = "bos"
+    else:
+        yaz("Kaçamadın!")
+        canavar_vurur()
+
+
+def iksir_ic():
+    o["iksir"] -= 1
+    o["can"] = min(o["can"] + 30, o["maks_can"])
+    yaz("İksir içtin! Canın: " + str(o["can"]) + " / " + str(o["maks_can"]))
+    ucan_ekle("+30", 200, 250, (120, 255, 140))
+    if o["canavar"]:
+        canavar_vurur()
+
+
+def ekipman_al(tur):
+    seviye = o[tur]
+    if seviye >= 3:
+        yaz("Bu ekipman en yüksek seviyede.")
+        return
+    fiyat = (30 if tur == "kilic" else 25) + seviye * 20
+    if o["altin"] < fiyat:
+        yaz("Yeterli altının yok. Gereken: " + str(fiyat) + " altın.")
+        return
+    o["altin"] -= fiyat
+    o[tur] += 1
+    if tur == "kilic":
+        yaz("Kılıcını geliştirdin! Vuruş gücün +3 oldu.")
+    else:
+        yaz("Zırhını geliştirdin! Gelen hasar 1 azalacak.")
+
+
+def dukkan_ac():
+    if o["son"] is None and o["canavar"] is None:
+        o["dukkan"] = True
+        yaz("Dükkan açıldı. Kılıç için 1, zırh için 2; kapatmak için Esc.")
+
+
+def ilerle_veya_yeniden():
+    if o["son"] is not None:
+        yeni_oyun()
+    else:
+        ilerle()
+
+
+def aktifler():
+    savasta = o["canavar"] is not None and o["son"] is None
+    return [
+        savasta,
+        savasta,
+        savasta and o["canavar"]["kacabilir"],
+        o["iksir"] > 0 and o["can"] < o["maks_can"] and o["son"] is None,
+        o["son"] is not None or not savasta,
+    ]
+
+# ------------------------------------------------------------
+#  BUTONLAR
+# ------------------------------------------------------------
+BUTONLAR = [
+    (pygame.Rect(530, 393, 125, 58), "Saldır", "[1 / A]", (200, 70, 80)),
+    (pygame.Rect(665, 393, 125, 58), "Savun", "[2 / S]", (80, 120, 200)),
+    (pygame.Rect(530, 458, 125, 58), "Kaç", "[3 / K]", (220, 140, 60)),
+    (pygame.Rect(665, 458, 125, 58), "İksir İç", "[4 / I]", (70, 170, 90)),
+    (pygame.Rect(530, 523, 260, 58), "İlerle", "[5 / Enter]", (70, 120, 210)),
+]
+EYLEMLER = [saldir, savun, kac, iksir_ic, ilerle_veya_yeniden]
+
+
+def buton_ciz(i, aktif):
+    rect, ad, tus, renk = BUTONLAR[i]
+    if i == 4 and o["son"] is not None:
+        ad = "Yeniden Oyna"
+    fare_ustunde = rect.collidepoint(pygame.mouse.get_pos())
+    if not aktif:
+        renk = (70, 70, 80)
+    elif fare_ustunde:
+        renk = tuple(min(c + 35, 255) for c in renk)
+    pygame.draw.rect(ekran, renk, rect, border_radius=12)
+    pygame.draw.rect(ekran, (255, 255, 255) if aktif else (100, 100, 110), rect, 2, border_radius=12)
+    yazi(ad, F_ORTA, (255, 255, 255) if aktif else (140, 140, 150),
+         (rect.centerx, rect.centery - 8), True)
+    yazi(tus, F_MINIK, (230, 230, 240) if aktif else (120, 120, 130),
+         (rect.centerx, rect.centery + 20), True)
+
+
+def bar_ciz(x, y, w, h, oran, renk):
+    oran = max(0, min(1, oran))
+    pygame.draw.rect(ekran, (20, 20, 30), (x, y, w, h), border_radius=6)
+    if oran > 0:
+        pygame.draw.rect(ekran, renk, (x, y, int(w * oran), h), border_radius=6)
+    pygame.draw.rect(ekran, (255, 255, 255), (x, y, w, h), 2, border_radius=6)
+
+
+# ------------------------------------------------------------
+#  ANA DÖNGÜ
+# ------------------------------------------------------------
+# Oyuna başlamadan önce sınıfını seç.
+sinif_kartlari = [
+    (pygame.Rect(65, 190, 210, 220), "Savaşçı", "120 can", "Dengeli ve dayanıklı"),
+    (pygame.Rect(295, 190, 210, 220), "Okçu", "95 can", "Daha yüksek normal vuruş"),
+    (pygame.Rect(525, 190, 210, 220), "Büyücü", "85 can", "En yüksek kritik şansı"),
+]
+sinif_tuslari = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2}
+sinif_secimi = None
+while sinif_secimi is None:
+    for e in pygame.event.get():
+        if e.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+        if e.type == pygame.KEYDOWN and e.key in sinif_tuslari:
+            sinif_secimi = sinif_kartlari[sinif_tuslari[e.key]][1]
+        if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+            for kart, ad, aciklama, detay in sinif_kartlari:
+                if kart.collidepoint(e.pos):
+                    sinif_secimi = ad
+
+    ekran.blit(ARKA, (0, 0))
+    ekran.fill((18, 18, 28), (0, 380, W, 220))
+    yazi("ZİNDAN MACERASI - SINIFINI SEÇ", F_ORTA, (255, 220, 130), (W // 2, 115), True)
+    for i, (kart, ad, aciklama, detay) in enumerate(sinif_kartlari):
+        pygame.draw.rect(ekran, (55, 48, 72), kart, border_radius=14)
+        pygame.draw.rect(ekran, (220, 190, 120), kart, 3, border_radius=14)
+        yazi("[" + str(i + 1) + "] " + ad, F_ORTA, (255, 225, 150), (kart.centerx, 235), True)
+        yazi(aciklama, F_KUCUK, (255, 255, 255), (kart.centerx, 285), True)
+        for satir_no, satir in enumerate(sar(detay, F_KUCUK, 180)):
+            yazi(satir, F_KUCUK, (205, 205, 220), (kart.centerx, 320 + satir_no * 24), True)
+    yazi("Seçmek için karta tıkla veya 1, 2, 3 tuşuna bas.", F_KUCUK,
+         (235, 235, 245), (W // 2, 470), True)
+    saat.tick(60)
+    pygame.display.flip()
+
+yeni_oyun(sinif_secimi)
+
+while True:
+    aktif = aktifler()
+
+    for e in pygame.event.get():
+        if e.type == pygame.QUIT:
+            pygame.quit()
+            sys.exit()
+        if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+            if o["dukkan"]:
+                if pygame.Rect(235, 250, 160, 54).collidepoint(e.pos):
+                    ekipman_al("kilic")
+                elif pygame.Rect(405, 250, 160, 54).collidepoint(e.pos):
+                    ekipman_al("zirh")
+                elif pygame.Rect(345, 320, 110, 42).collidepoint(e.pos):
+                    o["dukkan"] = False
+            else:
+                for i, b in enumerate(BUTONLAR):
+                    if b[0].collidepoint(e.pos) and aktif[i]:
+                        EYLEMLER[i]()
+        if e.type == pygame.KEYDOWN:
+            if o["dukkan"]:
+                if e.key == pygame.K_1:
+                    ekipman_al("kilic")
+                elif e.key == pygame.K_2:
+                    ekipman_al("zirh")
+                elif e.key == pygame.K_ESCAPE:
+                    o["dukkan"] = False
+            elif e.key == pygame.K_e:
+                dukkan_ac()
+            else:
+                tuslar = {
+                                pygame.K_1: 0, pygame.K_a: 0,
+                pygame.K_2: 1, pygame.K_s: 1,
+                pygame.K_3: 2, pygame.K_k: 2,
+                pygame.K_4: 3, pygame.K_i: 3,
+                pygame.K_5: 4, pygame.K_SPACE: 4, pygame.K_RETURN: 4,
+            }
+                if e.key in tuslar and aktif[tuslar[e.key]]:
+                    EYLEMLER[tuslar[e.key]]()
+
+    aktif = aktifler()
+
+    # --- sahne ---
+    ekran.blit(ARKA, (0, 0))
+    mesale(80)
+    mesale(720)
+
+    if o["olay"] == "giris":
+        kapi_ciz(600, 365)
+    elif o["olay"] == "sandik":
+        sandik_ciz(600, 365)
+    elif o["olay"] == "tuzak":
+        tuzak_ciz(600, 365)
+
+    kx = 200
+    if o["k_sallan"] > 0:
+        kx += random.randint(-7, 7)
+        o["k_sallan"] -= 1
+    ekran.blit(KAHRAMAN, KAHRAMAN.get_rect(midbottom=(kx, 372)))
+
+    c = o["canavar"]
+    if c:
+        cx = 600
+        if o["c_sallan"] > 0:
+            cx += random.randint(-8, 8)
+            o["c_sallan"] -= 1
+        resim = CANAVAR_RESIM[c["ad"]]
+        ekran.blit(resim, resim.get_rect(midbottom=(cx, 378)))
+
+    # --- ÜST BİLGİ ---
+    yazi(o["isim"] if "isim" in o else "Kahraman", F_KUCUK, (255, 255, 255), (20, 12))
+    renk = (80, 200, 100) if o["can"] > o["maks_can"] * 0.5 else (230, 190, 60) if o["can"] > o["maks_can"] * 0.25 else (220, 60, 60)
+    bar_ciz(20, 36, 250, 20, o["can"] / o["maks_can"], renk)
+    yazi(str(o["can"]) + " / " + str(o["maks_can"]), F_MINIK, (255, 255, 255), (145, 46), True)
+    yazi("Altın: " + str(o["altin"]) + "    İksir: " + str(o["iksir"]),
+         F_KUCUK, (255, 220, 120), (20, 62))
+    yazi("Kılıç +" + str(o["kilic"] * 3) + "  Zırh -" + str(o["zirh"]) + "  Dükkan: E",
+         F_MINIK, (210, 210, 230), (20, 86))
+    yazi("ODA " + str(o["oda"]) + " / " + str(TOPLAM_ODA), F_ORTA, (200, 170, 255), (W // 2, 25), True)
+
+    if c:
+        yazi(c["ad"], F_KUCUK, (255, 140, 140), (520, 12))
+        bar_ciz(520, 36, 260, 20, c["can"] / c["maks"], (210, 60, 60))
+        yazi(str(max(c["can"], 0)) + " / " + str(c["maks"]), F_MINIK, (255, 255, 255), (650, 46), True)
+
+    # --- uçan yazılar ---
+    for u in o["ucan"][:]:
+        u[2] -= 1
+        u[4] -= 1
+        yazi(u[0], F_ORTA, u[3], (u[1], u[2]), True)
+        if u[4] <= 0:
+            o["ucan"].remove(u)
+
+    # --- bitiş perdesi ---
+    if o["son"]:
+        perde = pygame.Surface((W, 380), pygame.SRCALPHA)
+        perde.fill((0, 0, 0, 150))
+        ekran.blit(perde, (0, 0))
+        if o["son"] == "kazandi":
+            yazi("ZAFER!", F_BUYUK, (255, 215, 0), (W // 2, 160), True)
+            yazi("Zindandan çıktın! Toplam altın: " + str(o["altin"]),
+                 F_ORTA, (255, 255, 255), (W // 2, 220), True)
+        else:
+            yazi("OYUN BİTTİ", F_BUYUK, (230, 70, 70), (W // 2, 160), True)
+            yazi(str(o["oda"]) + ". odada can verdin. Altın: " + str(o["altin"]),
+                 F_ORTA, (255, 255, 255), (W // 2, 220), True)
+
+    # --- alt panel ---
+    pygame.draw.rect(ekran, (18, 18, 28), (0, 380, W, 220))
+    pygame.draw.line(ekran, (120, 100, 160), (0, 380), (W, 380), 3)
+    pygame.draw.rect(ekran, (10, 10, 18), (10, 392, 505, 198), border_radius=8)
+    pygame.draw.rect(ekran, (80, 70, 110), (10, 392, 505, 198), 2, border_radius=8)
+
+    satirlar = []
+    for m in o["log"]:
+        satirlar += sar(m, F_KUCUK, 480)
+    satirlar = satirlar[-8:]
+    for i, s in enumerate(satirlar):
+        renk = (255, 255, 255) if i == len(satirlar) - 1 else (150, 150, 170)
+        yazi(s, F_KUCUK, renk, (22, 400 + i * 23))
+
+    for i in range(5):
+        buton_ciz(i, aktif[i])
+
+    if o["dukkan"]:
+        perde = pygame.Surface((W, H), pygame.SRCALPHA)
+        perde.fill((0, 0, 0, 185))
+        ekran.blit(perde, (0, 0))
+        pygame.draw.rect(ekran, (42, 35, 58), (190, 185, 420, 205), border_radius=14)
+        pygame.draw.rect(ekran, (220, 190, 120), (190, 185, 420, 205), 3, border_radius=14)
+        yazi("EKİPMAN DÜKKANI", F_ORTA, (255, 220, 130), (400, 212), True)
+        kilic_fiyat = 30 + o["kilic"] * 20
+        zirh_fiyat = 25 + o["zirh"] * 20
+        kilic_yazi = "Kılıç +3 | " + ("Maksimum" if o["kilic"] >= 3 else str(kilic_fiyat) + " altın")
+        zirh_yazi = "Zırh -1 | " + ("Maksimum" if o["zirh"] >= 3 else str(zirh_fiyat) + " altın")
+        pygame.draw.rect(ekran, (150, 80, 65), (235, 250, 160, 54), border_radius=8)
+        pygame.draw.rect(ekran, (65, 115, 90), (405, 250, 160, 54), border_radius=8)
+        yazi(kilic_yazi, F_KUCUK, (255, 255, 255), (315, 277), True)
+        yazi(zirh_yazi, F_KUCUK, (255, 255, 255), (485, 277), True)
+        pygame.draw.rect(ekran, (80, 85, 115), (345, 320, 110, 42), border_radius=8)
+        yazi("Kapat [Esc]", F_MINIK, (255, 255, 255), (400, 341), True)
+
+    pygame.display.flip()
+    saat.tick(60)
