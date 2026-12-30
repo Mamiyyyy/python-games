@@ -1,0 +1,68 @@
+{
+  "profiles": [
+    {
+      "name": "P1",
+      "color": 0,
+      "costume": 0
+    },
+    {
+      "name": "P2",
+      "color": 1,
+      "costume": 0
+    },
+    {
+      "name": "P3",
+      "color": 2,
+      "costume": 0
+    },
+    {
+      "name": "P4",
+      "color": 3,
+      "costume": 0
+    }
+  ],
+  "directions": {},
+  "actions": {},
+  "favorites": [],
+  "order": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+  ],
+  "theme": 0,
+  "sound": true,
+  "music": false,
+  "volume": 45,
+  "wins": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "history": [
+    {
+      "game": 12,
+      "count": 2,
+      "winner": 0,
+      "names": [
+        "P1",
+        "P2"
+      ]
+    }
+  ]
+}
